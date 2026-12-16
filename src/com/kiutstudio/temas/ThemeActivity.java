@@ -3,11 +3,13 @@ package com.kiutstudio.temas;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.provider.Settings;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -20,11 +22,13 @@ import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
+import org.json.JSONException;
 import org.json.JSONObject;
+import java.io.IOException;
 
 /** Editor de temas. Cada cambio se guarda solo en el tema elegido. */
 public class ThemeActivity extends Activity {
-    private static final int PICK_BG = 2, PICK_DRAWING = 3;
+    private static final int PICK_BG = 2, PICK_DRAWING = 3, PICK_THEME = 4;
     private static final int[] BACKGROUNDS = {0xFFFFF4EE, 0xFFFFEEF2, 0xFFFFDDE4, 0xFFE8F6EC,
             0xFFE5F1FF, 0xFFF1E9FF, 0xFFFFF6CC, 0xFF23284A};
     private static final int[] ACCENTS = {0xFFC83746, 0xFFE57C98, 0xFF468C5A, 0xFF4A7FD1,
@@ -51,6 +55,7 @@ public class ThemeActivity extends Activity {
         scroll.addView(page);
         setContentView(scroll);
         draw();
+        if (state == null) offer(getIntent());
     }
 
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
@@ -86,6 +91,16 @@ public class ThemeActivity extends Activity {
 
         title("Tema: " + store.current());
         buttons(new String[]{"Cambiar", "Nuevo", "Borrar"}, new Runnable[]{new Runnable() { public void run() { choose(); } }, new Runnable() { public void run() { create(); } }, new Runnable() { public void run() { remove(); } }});
+
+        LinearLayout share = new LinearLayout(this);
+        share.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
+        sp.topMargin = dp(6);
+        share.addView(Ui.pill(this, "📤  Compartir este tema", Ui.GRAY, Ui.INK,
+                new Runnable() { public void run() { send(); } }), sp);
+        share.addView(Ui.pill(this, "📥  Abrir un tema recibido", Ui.GRAY, Ui.INK,
+                new Runnable() { public void run() { pick(PICK_THEME); } }), new LinearLayout.LayoutParams(sp));
+        section.addView(share);
 
         title("Fondo");
         String bg = t.optString("bg");
@@ -355,12 +370,44 @@ public class ThemeActivity extends Activity {
                         new Runnable() { public void run() { } }});
     }
 
+    private void send() {
+        try {
+            Uri uri = ShareProvider.uri(Pack.export(this, store.current(), store.theme()));
+            Intent i = new Intent(Intent.ACTION_SEND).setType("application/octet-stream")
+                    .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            i.setClipData(ClipData.newRawUri("tema", uri));
+            startActivity(Intent.createChooser(i, "Compartir tema"));
+        } catch (IOException | JSONException | RuntimeException e) {
+            Toast.makeText(this, "No pude preparar el tema", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /** Si abrieron un archivo con la app, preguntar antes de agregarlo. */
+    private void offer(Intent i) {
+        final Uri uri = i.getData();
+        if (!Intent.ACTION_VIEW.equals(i.getAction()) || uri == null || !"content".equals(uri.getScheme())) return;
+        Ui.menu(this, "¿Agregar este tema?", new String[]{"Agregar", "Cancelar"}, new Runnable[]{
+                new Runnable() { public void run() { receive(uri); } },
+                new Runnable() { public void run() { } }});
+    }
+
+    private void receive(Uri uri) {
+        try {
+            String name = Pack.load(this, uri, store);
+            store.touch();
+            draw();
+            Toast.makeText(this, "Tema agregado: " + name, Toast.LENGTH_SHORT).show();
+        } catch (IOException | JSONException | RuntimeException e) {
+            Toast.makeText(this, "Ese archivo no es un tema de Kiut", Toast.LENGTH_LONG).show();
+        }
+    }
+
     private void pickPhoto() { pick(PICK_BG); }
 
     private void pick(int request) {
         try {
             startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                    .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), request);
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType(request == PICK_THEME ? "*/*" : "image/*"), request);
         } catch (ActivityNotFoundException e) {
             Toast.makeText(this, "No encontré la galería", Toast.LENGTH_SHORT).show();
         }
@@ -368,6 +415,10 @@ public class ThemeActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         if (result != RESULT_OK || data == null) return;
+        if (request == PICK_THEME) {
+            receive(data.getData());
+            return;
+        }
         String made = request == PICK_DRAWING ? Art.addDrawing(this, data.getData())
                 : Art.importPhoto(this, data.getData(), 1600);
         if (made == null) {

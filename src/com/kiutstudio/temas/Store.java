@@ -79,6 +79,18 @@ final class Store {
         } catch (JSONException e) { throw new IllegalStateException(e); }
     }
 
+    /** Agrega un tema sin pisar ninguno y lo deja elegido. */
+    String add(String name, JSONObject theme) {
+        try {
+            JSONObject all = themes();
+            String free = name;
+            for (int i = 2; all.has(free); i++) free = name + " " + i;
+            all.put(free, theme);
+            p.edit().putString("themes", all.toString()).putString("current", free).apply();
+            return free;
+        } catch (JSONException e) { throw new IllegalStateException(e); }
+    }
+
     void delete() {
         JSONObject all = themes();
         if (all.length() < 2) return;

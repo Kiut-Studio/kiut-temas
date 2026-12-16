@@ -8,6 +8,7 @@ App de temas kiut para Android, de **Kiut Studio**. Es una pantalla de inicio (l
 - Varios temas guardados; trae **Navidad** y **Nubes**.
 - Cambiar el ícono de cada app por un dibujo o una foto (mantené apretada la app).
 - Subir dibujos propios (con opción de quitar el papel) y usarlos como personaje, marco, adorno o ícono.
+- Compartir un tema como archivo `.kiut` (por WhatsApp) y abrir los recibidos.
 - Editor: mantené apretado un hueco del inicio → **Mis temas**.
 
 Todavía no hay carpetas ni widgets. No cambia la pantalla de bloqueo ni la barra de estado.
