@@ -11,9 +11,9 @@ final class Tutorial {
     private static final String[][] STEPS = {
             {"👋", "¡Hola!", "Kiut Temas es tu pantalla de inicio, con tus dibujos. Deslizá a los lados para ver más apps y hacia arriba para abrir el cajón."},
             {"🏠", "Ponela como inicio", "En Mis temas tocá «Usar como pantalla de inicio». Podés volver al inicio de tu teléfono cuando quieras, desde el mismo botón."},
-            {"🎨", "Armá tu tema", "Mis temas está al final del cajón. «Nuevo» copia el tema actual; después cambiá fondo, marco, colores y personaje. Se guarda solo."},
+            {"🎨", "Armá tu tema", "El botón Mis temas está abajo en el cajón. «Nuevo» copia el tema actual; después cambiá fondo, marco, colores y personaje. Se guarda solo."},
             {"✏️", "Tus dibujos", "En «Mis dibujos» tocá Subir y quitale el fondo de papel. Después elegilo en Marco, Adornos o Personaje."},
-            {"👆", "Cada app", "Mantené apretada una app para cambiarle el ícono, moverla o quitarla del inicio."},
+            {"👆", "Cada app", "Mantené apretada una app para cambiarle el ícono, moverla o meterla en una carpeta. Desde la carpeta podés elegir muchas apps a la vez."},
             {"📤", "Compartí", "«Compartir este tema» lo manda por WhatsApp. El otro lo abre con «Abrir un tema recibido»."},
     };
 

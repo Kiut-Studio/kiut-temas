@@ -110,6 +110,39 @@ final class Store {
         return true;
     }
 
+    /** Carpetas: en las listas del inicio y del dock figuran como "folder:id". */
+    JSONObject folders() {
+        try { return new JSONObject(p.getString("folders", "{}")); }
+        catch (JSONException e) { return new JSONObject(); }
+    }
+
+    List<String> folderApps(String id) {
+        List<String> out = new ArrayList<>();
+        JSONObject f = folders().optJSONObject(id.substring(7));
+        JSONArray a = f == null ? null : f.optJSONArray("apps");
+        for (int i = 0; a != null && i < a.length(); i++) out.add(a.optString(i));
+        return out;
+    }
+
+    String folderName(String id) {
+        JSONObject f = folders().optJSONObject(id.substring(7));
+        return f == null ? "" : f.optString("name");
+    }
+
+    void saveFolder(String id, String name, List<String> apps) {
+        try {
+            JSONObject all = folders();
+            all.put(id.substring(7), new JSONObject().put("name", name).put("apps", new JSONArray(apps)));
+            p.edit().putString("folders", all.toString()).apply();
+        } catch (JSONException e) { throw new IllegalStateException(e); }
+    }
+
+    void removeFolder(String id) {
+        JSONObject all = folders();
+        all.remove(id.substring(7));
+        p.edit().putString("folders", all.toString()).apply();
+    }
+
     boolean has(String key) { return p.contains(key); }
 
     List<String> list(String key) {

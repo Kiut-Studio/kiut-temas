@@ -9,6 +9,9 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Bundle;
@@ -172,7 +175,7 @@ public class MainActivity extends Activity implements Swipe.Listener {
         root.addView(buildDrawer(text, base));
         setContentView(root);
 
-        for (String key : store.list("dock")) if (apps.containsKey(key)) dock.addView(cell(key, false, true), weight());
+        for (String key : installed("dock")) dock.addView(cell(key, false, true), weight());
         preload(new ArrayList<>(apps.keySet()), 0);
         grid.addOnLayoutChangeListener(new View.OnLayoutChangeListener() { public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
             if (b - t != ob - ot) v.post(new Runnable() { public void run() { fillGrid(); } });
@@ -194,7 +197,10 @@ public class MainActivity extends Activity implements Swipe.Listener {
 
     private List<String> installed(String list) {
         List<String> out = store.list(list);
-        out.retainAll(apps.keySet());
+        for (java.util.Iterator<String> i = out.iterator(); i.hasNext(); ) {
+            String key = i.next();
+            if (key.startsWith("folder:") ? store.folderName(key).isEmpty() : !apps.containsKey(key)) i.remove();
+        }
         return out;
     }
 
@@ -262,6 +268,7 @@ public class MainActivity extends Activity implements Swipe.Listener {
     }
 
     private View cell(String key, boolean named, boolean inDock) {
+        if (key.startsWith("folder:")) return folderCell(key, named, inDock);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -321,6 +328,8 @@ public class MainActivity extends Activity implements Swipe.Listener {
         actions.add(new Runnable() { public void run() { pickPhoto(key); } });
         names.add("Ícono original");
         actions.add(new Runnable() { public void run() { setIcon(key, null); } });
+        names.add("Mover a una carpeta");
+        actions.add(new Runnable() { public void run() { toFolder(key); } });
         String list = inDock ? "dock" : "home";
         List<String> mine = inDock ? bottom : home;
         int at = mine.indexOf(key);
@@ -354,6 +363,245 @@ public class MainActivity extends Activity implements Swipe.Listener {
         names.add("Desinstalar");
         actions.add(new Runnable() { public void run() { open(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + pkg))); } });
         Ui.menu(this, label(apps.get(key)), names.toArray(new String[0]), actions.toArray(new Runnable[0]));
+    }
+
+    private View folderCell(final String id, boolean named, final boolean inDock) {
+        int size = dp(60), mini = dp(21);
+        Bitmap tile = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(tile);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        p.setColor(0xE6FFFFFF);
+        c.drawRoundRect(new RectF(0, 0, size, size), size * .28f, size * .28f, p);
+        int n = 0;
+        for (String app : store.folderApps(id)) {
+            if (!apps.containsKey(app)) continue;
+            float x = dp(7) + (n % 2) * (mini + dp(4)), y = dp(7) + (n / 2) * (mini + dp(4));
+            c.drawBitmap(icon(app), null, new RectF(x, y, x + mini, y + mini), p);
+            if (++n == 4) break;
+        }
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER_HORIZONTAL);
+        ImageView image = new ImageView(this);
+        image.setImageBitmap(tile);
+        box.addView(image, size, size);
+        if (named) {
+            TextView t = new TextView(this);
+            t.setText(store.folderName(id));
+            t.setTextColor(theme.optInt("textColor", 0xFF50302D));
+            t.setTextSize(12);
+            t.setSingleLine(true);
+            t.setEllipsize(TextUtils.TruncateAt.END);
+            t.setGravity(Gravity.CENTER);
+            box.addView(t, new LinearLayout.LayoutParams(-1, -2));
+        }
+        box.setContentDescription(store.folderName(id));
+        box.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { openFolder(id); } });
+        box.setOnLongClickListener(new View.OnLongClickListener() {
+            public boolean onLongClick(View v) {
+                folderMenu(id, inDock);
+                return true;
+            }
+        });
+        box.setOnTouchListener(PRESS);
+        return box;
+    }
+
+    private void openFolder(final String id) {
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        final android.app.Dialog[] d = new android.app.Dialog[1];
+        LinearLayout row = null;
+        int n = 0;
+        for (final String app : store.folderApps(id)) {
+            if (!apps.containsKey(app)) continue;
+            if (n % COLUMNS == 0) {
+                row = new LinearLayout(this);
+                row.setPadding(0, 0, 0, dp(14));
+                body.addView(row);
+            }
+            LinearLayout v = (LinearLayout) cell(app, true, false);
+            ((TextView) v.getChildAt(1)).setTextColor(Ui.INK);
+            v.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View x) {
+                    launch(app, x);
+                    d[0].dismiss();
+                }
+            });
+            v.setOnLongClickListener(new View.OnLongClickListener() {
+                public boolean onLongClick(View x) {
+                    d[0].dismiss();
+                    Ui.menu(MainActivity.this, label(apps.get(app)), new String[]{"Sacar de la carpeta"},
+                            new Runnable[]{new Runnable() { public void run() { takeOut(id, app); } }});
+                    return true;
+                }
+            });
+            row.addView(v, weight());
+            n++;
+        }
+        while (row != null && n++ % COLUMNS != 0) row.addView(new View(this), weight());
+        body.addView(Ui.pill(this, "＋  Elegir apps", Ui.GRAY, Ui.INK, new Runnable() {
+            public void run() {
+                d[0].dismiss();
+                chooseApps(id);
+            }
+        }));
+        d[0] = Ui.sheet(this, store.folderName(id), body);
+    }
+
+    private void folderMenu(final String id, final boolean inDock) {
+        final String list = inDock ? "dock" : "home";
+        final List<String> mine = installed(list);
+        final int at = mine.indexOf(id);
+        List<String> names = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        names.add("Elegir apps");
+        actions.add(new Runnable() { public void run() { chooseApps(id); } });
+        names.add("Cambiar nombre");
+        actions.add(new Runnable() { public void run() {
+            askName(store.folderName(id), new Named() { public void done(String name) {
+                store.saveFolder(id, name, store.folderApps(id));
+                build();
+            } });
+        } });
+        if (at > 0) {
+            names.add("Mover antes");
+            actions.add(new Runnable() { public void run() { move(list, mine, at, at - 1); } });
+        }
+        if (at >= 0 && at < mine.size() - 1) {
+            names.add("Mover después");
+            actions.add(new Runnable() { public void run() { move(list, mine, at, at + 1); } });
+        }
+        names.add("Deshacer carpeta");
+        actions.add(new Runnable() { public void run() {
+            List<String> home = installed("home"), bottom = installed("dock");
+            for (String app : store.folderApps(id))
+                if (apps.containsKey(app) && !home.contains(app) && !bottom.contains(app)) home.add(app);
+            home.remove(id);
+            bottom.remove(id);
+            store.removeFolder(id);
+            store.save("home", home);
+            store.save("dock", bottom);
+            build();
+        } });
+        Ui.menu(this, store.folderName(id), names.toArray(new String[0]), actions.toArray(new Runnable[0]));
+    }
+
+    private interface Named { void done(String name); }
+
+    private void askName(String current, final Named then) {
+        final EditText input = new EditText(this);
+        input.setText(current);
+        input.setHint("Nombre de la carpeta");
+        input.setSingleLine(true);
+        input.setBackground(Ui.box(this, Ui.GRAY, 20));
+        input.setPadding(dp(18), dp(14), dp(18), dp(14));
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.addView(input, new LinearLayout.LayoutParams(-1, -2));
+        final android.app.Dialog[] d = new android.app.Dialog[1];
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.topMargin = dp(12);
+        body.addView(Ui.pill(this, "Guardar", Ui.BLUE, 0xFFFFFFFF, new Runnable() {
+            public void run() {
+                String name = input.getText().toString().trim();
+                if (name.isEmpty()) return;
+                d[0].dismiss();
+                then.done(name);
+            }
+        }), p);
+        d[0] = Ui.sheet(this, "Carpeta", body);
+    }
+
+    /** Mete la app en una carpeta existente o en una nueva. */
+    private void toFolder(final String app) {
+        List<String> names = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        names.add("＋  Carpeta nueva");
+        actions.add(new Runnable() { public void run() {
+            askName("", new Named() { public void done(String name) {
+                String id = "folder:" + System.currentTimeMillis();
+                store.saveFolder(id, name, new ArrayList<String>());
+                List<String> home = installed("home");
+                int at = home.indexOf(app);
+                List<String> raw = store.list("home");
+                raw.add(at < 0 ? 0 : at, id);
+                store.save("home", raw);
+                List<String> one = new ArrayList<>();
+                one.add(app);
+                fill(id, one);
+                chooseApps(id);
+            } });
+        } });
+        java.util.Iterator<String> ids = store.folders().keys();
+        while (ids.hasNext()) {
+            final String id = "folder:" + ids.next();
+            names.add("📁  " + store.folderName(id));
+            actions.add(new Runnable() { public void run() {
+                List<String> in = store.folderApps(id);
+                if (!in.contains(app)) in.add(app);
+                fill(id, in);
+            } });
+        }
+        Ui.menu(this, "Mover a una carpeta", names.toArray(new String[0]), actions.toArray(new Runnable[0]));
+    }
+
+    /** Guarda el contenido y saca esas apps sueltas del inicio y del dock. */
+    private void fill(String id, List<String> in) {
+        store.saveFolder(id, store.folderName(id), in);
+        List<String> home = store.list("home"), bottom = store.list("dock");
+        home.removeAll(in);
+        bottom.removeAll(in);
+        store.save("home", home);
+        store.save("dock", bottom);
+        build();
+    }
+
+    private void takeOut(String id, String app) {
+        List<String> in = store.folderApps(id), home = store.list("home");
+        in.remove(app);
+        if (!home.contains(app)) home.add(app);
+        store.saveFolder(id, store.folderName(id), in);
+        store.save("home", home);
+        build();
+    }
+
+    /** Lista con casillas para meter muchas apps de una vez. */
+    private void chooseApps(final String id) {
+        final List<String> before = store.folderApps(id);
+        final List<String> chosen = new ArrayList<>(before);
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        final android.app.Dialog[] d = new android.app.Dialog[1];
+        body.addView(Ui.pill(this, "Guardar", Ui.BLUE, 0xFFFFFFFF, new Runnable() {
+            public void run() {
+                d[0].dismiss();
+                List<String> home = store.list("home");
+                for (String app : before)
+                    if (!chosen.contains(app) && !home.contains(app)) home.add(app);
+                store.save("home", home);
+                fill(id, chosen);
+            }
+        }));
+        List<String> order = new ArrayList<>(before);
+        order.retainAll(apps.keySet());
+        for (String app : apps.keySet()) if (!order.contains(app)) order.add(app);
+        for (final String app : order) {
+            android.widget.CheckBox box = new android.widget.CheckBox(this);
+            box.setText("   " + label(apps.get(app)));
+            box.setTextSize(16);
+            box.setTextColor(Ui.INK);
+            box.setPadding(dp(8), dp(10), 0, dp(10));
+            box.setChecked(chosen.contains(app));
+            box.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+                public void onCheckedChanged(android.widget.CompoundButton b, boolean on) {
+                    if (!on) chosen.remove(app);
+                    else if (!chosen.contains(app)) chosen.add(app);
+                }
+            });
+            body.addView(box, new LinearLayout.LayoutParams(-1, -2));
+        }
+        d[0] = Ui.sheet(this, "Apps de «" + store.folderName(id) + "»", body);
     }
 
     private void move(String list, List<String> keys, int from, int to) {
@@ -454,13 +702,15 @@ public class MainActivity extends Activity implements Swipe.Listener {
         adapter = new Drawer();
         g.setAdapter(adapter);
         drawer.addView(g, new LinearLayout.LayoutParams(-1, 0, 1));
-        TextView close = new TextView(this);
-        close.setText("﹀  Cerrar");
-        close.setGravity(Gravity.CENTER);
-        close.setTextColor(text);
-        close.setPadding(0, dp(12), 0, dp(12));
-        close.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { closeDrawer(true); } });
-        drawer.addView(close, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout bar = new LinearLayout(this);
+        bar.setPadding(dp(12), dp(6), dp(12), dp(10));
+        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, -2, 1);
+        half.setMargins(dp(4), 0, dp(4), 0);
+        bar.addView(Ui.pill(this, "🎨  Mis temas", Ui.CARD, Ui.INK,
+                new Runnable() { public void run() { openThemes(); } }), half);
+        bar.addView(Ui.pill(this, "﹀  Cerrar", Ui.CARD, Ui.INK,
+                new Runnable() { public void run() { closeDrawer(true); } }), new LinearLayout.LayoutParams(half));
+        drawer.addView(bar, new LinearLayout.LayoutParams(-1, -2));
         search.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
             public void onTextChanged(CharSequence s, int a, int b, int c) { adapter.filter(s.toString()); }
@@ -479,21 +729,10 @@ public class MainActivity extends Activity implements Swipe.Listener {
             notifyDataSetChanged();
         }
 
-        public int getCount() { return keys.size() + 1; }
+        public int getCount() { return keys.size(); }
         public Object getItem(int i) { return i; }
         public long getItemId(int i) { return i; }
-
-        public View getView(int i, View old, ViewGroup parent) {
-            if (i < keys.size()) return cell(keys.get(i), true, false);
-            // Último casillero: el editor de temas.
-            TextView t = new TextView(MainActivity.this);
-            t.setText("🎨\nMis temas");
-            t.setTextSize(16);
-            t.setGravity(Gravity.CENTER);
-            t.setTextColor(theme.optInt("textColor", 0xFF50302D));
-            t.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { openThemes(); } });
-            return t;
-        }
+        public View getView(int i, View old, ViewGroup parent) { return cell(keys.get(i), true, false); }
     }
 
     private void closeDrawer(boolean smooth) {
