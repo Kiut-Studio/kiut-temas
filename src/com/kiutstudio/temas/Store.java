@@ -88,6 +88,9 @@ final class Store {
 
     String signature() { return new java.util.TreeMap<>(p.getAll()).toString(); }
 
+    /** Para que el inicio se rearme cuando cambian los dibujos subidos. */
+    void touch() { p.edit().putInt("rev", p.getInt("rev", 0) + 1).apply(); }
+
     boolean has(String key) { return p.contains(key); }
 
     List<String> list(String key) {

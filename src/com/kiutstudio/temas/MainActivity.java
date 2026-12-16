@@ -376,28 +376,29 @@ public class MainActivity extends Activity implements Swipe.Listener {
     }
 
     private void pickDrawing(String key) {
+        final List<String> refs = Art.all(this);
         GridView g = new GridView(this);
         g.setNumColumns(4);
         g.setPadding(dp(12), dp(12), dp(12), dp(12));
         g.setVerticalSpacing(dp(8));
         LinearLayout holder = new LinearLayout(this);
         holder.addView(g, new LinearLayout.LayoutParams(-1,
-                dp(64) * ((Art.DRAWINGS.length + 3) / 4) + dp(8) * ((Art.DRAWINGS.length + 3) / 4) + dp(24)));
+                dp(64) * ((refs.size() + 3) / 4) + dp(8) * ((refs.size() + 3) / 4) + dp(24)));
         g.setAdapter(new BaseAdapter() {
-            public int getCount() { return Art.DRAWINGS.length; }
-            public Object getItem(int i) { return Art.DRAWINGS[i]; }
+            public int getCount() { return refs.size(); }
+            public Object getItem(int i) { return refs.get(i); }
             public long getItemId(int i) { return i; }
             public View getView(int i, View old, ViewGroup parent) {
                 ImageView v = new ImageView(MainActivity.this);
-                v.setImageBitmap(Art.icon(MainActivity.this, theme, null, "dibujo:" + Art.DRAWINGS[i], dp(60)));
+                v.setImageBitmap(Art.icon(MainActivity.this, theme, null, "dibujo:" + refs.get(i), dp(60)));
                 v.setLayoutParams(new GridView.LayoutParams(-1, dp(64)));
                 return v;
             }
         });
-        final android.app.Dialog d = Ui.sheet(this, "Dibujos de Sofi", holder);
+        final android.app.Dialog d = Ui.sheet(this, "Dibujos", holder);
         g.setOnItemClickListener(new android.widget.AdapterView.OnItemClickListener() { public void onItemClick(android.widget.AdapterView<?> a, View v, int i, long id) {
             d.dismiss();
-            setIcon(key, "dibujo:" + Art.DRAWINGS[i]);
+            setIcon(key, "dibujo:" + refs.get(i));
         } });
     }
 

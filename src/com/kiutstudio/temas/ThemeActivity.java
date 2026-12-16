@@ -17,13 +17,14 @@ import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 import org.json.JSONObject;
 
 /** Editor de temas. Cada cambio se guarda solo en el tema elegido. */
 public class ThemeActivity extends Activity {
-    private static final int PICK_BG = 2;
+    private static final int PICK_BG = 2, PICK_DRAWING = 3;
     private static final int[] BACKGROUNDS = {0xFFFFF4EE, 0xFFFFEEF2, 0xFFFFDDE4, 0xFFE8F6EC,
             0xFFE5F1FF, 0xFFF1E9FF, 0xFFFFF6CC, 0xFF23284A};
     private static final int[] ACCENTS = {0xFFC83746, 0xFFE57C98, 0xFF468C5A, 0xFF4A7FD1,
@@ -33,6 +34,7 @@ public class ThemeActivity extends Activity {
     private Store store;
     private ScrollView scroll;
     private LinearLayout page, section;
+    private final java.util.Map<String, Integer> scrolls = new java.util.HashMap<>();
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -91,11 +93,16 @@ public class ThemeActivity extends Activity {
                 new Runnable[]{new Runnable() { public void run() { set("bg", "nubes"); } }, new Runnable() { public void run() { set("bg", "color"); } }, new Runnable() { public void run() { pickPhoto(); } }});
         colors(BACKGROUNDS, "color", t);
 
+        title("Mis dibujos");
+        gallery();
+
         title("Marco de los íconos");
         String frame = t.optString("frame");
         buttons(new String[]{mark("Redondeado", frame.equals("redondo")), mark("Círculo", frame.equals("circulo")), mark("Sin marco", frame.equals("ninguno"))},
                 new Runnable[]{new Runnable() { public void run() { set("frame", "redondo"); } }, new Runnable() { public void run() { set("frame", "circulo"); } }, new Runnable() { public void run() { set("frame", "ninguno"); } }});
         colors(ACCENTS, "frameColor", t);
+        label("O usá un dibujo como marco");
+        picker("frameImage", t);
 
         title("Color de las letras");
         colors(TEXTS, "textColor", t);
@@ -104,23 +111,15 @@ public class ThemeActivity extends Activity {
         boolean xmas = t.optBoolean("navidad");
         buttons(new String[]{mark("🎄 Navidad", xmas), mark("Ninguno", !xmas)},
                 new Runnable[]{new Runnable() { public void run() { set("navidad", true); } }, new Runnable() { public void run() { set("navidad", false); } }});
+        label("Adorno en la esquina de cada ícono");
+        picker("sticker", t);
 
-        title("Dibujo del fondo");
-        LinearLayout row = new LinearLayout(this);
-        String mascot = t.optString("mascot");
-        TextView none = Ui.pill(this, mark("Ninguno", mascot.isEmpty()), Ui.GRAY, Ui.INK, new Runnable() { public void run() { set("mascot", ""); } });
-        row.addView(none);
-        for (String d : Art.DRAWINGS) {
-            ImageView v = new ImageView(this);
-            v.setImageBitmap(Art.drawing(this, d));
-            v.setPadding(dp(6), dp(6), dp(6), dp(6));
-            if (d.equals(mascot)) v.setBackground(round(0x33C83746, 0xFFC83746));
-            v.setOnClickListener(new View.OnClickListener() { public void onClick(View x) { set("mascot", d); } });
-            row.addView(v, dp(72), dp(72));
-        }
-        HorizontalScrollView h = new HorizontalScrollView(this);
-        h.addView(row);
-        section.addView(h);
+        title("Personaje del fondo");
+        picker("mascot", t);
+        label("Tamaño");
+        slider(w, "size", 40, 160, t.optInt("size", 100));
+        label("Altura (izquierda arriba, derecha abajo)");
+        slider(w, "height", 35, 100, t.optInt("height", 85));
 
         TextView help = Ui.text(this, "Para cambiar el ícono de una app, mantenela apretada en el inicio.", 13, Ui.SOFT, false);
         help.setPadding(dp(12), dp(14), dp(12), dp(10));
@@ -146,6 +145,99 @@ public class ThemeActivity extends Activity {
     @Override protected void onRestart() {
         super.onRestart();
         draw();
+    }
+
+    private void label(String s) {
+        TextView t = Ui.text(this, s, 13, Ui.SOFT, false);
+        t.setPadding(dp(4), dp(8), 0, dp(4));
+        section.addView(t);
+    }
+
+    private ImageView thumb(String ref, boolean on) {
+        ImageView v = new ImageView(this);
+        v.setImageBitmap(Art.load(this, ref));
+        v.setPadding(dp(8), dp(8), dp(8), dp(8));
+        v.setBackground(Ui.box(this, on ? 0x330381FE : Ui.GRAY, 18));
+        return v;
+    }
+
+    /** Fila que recuerda hasta dónde se había desplazado. */
+    private void strip(final String key, LinearLayout row) {
+        final HorizontalScrollView h = new HorizontalScrollView(this);
+        h.setHorizontalScrollBarEnabled(false);
+        h.addView(row);
+        section.addView(h);
+        final int at = scrolls.containsKey(key) ? scrolls.get(key) : 0;
+        h.post(new Runnable() { public void run() { h.scrollTo(at, 0); } });
+        h.setOnScrollChangeListener(new View.OnScrollChangeListener() {
+            public void onScrollChange(View v, int x, int y, int ox, int oy) { scrolls.put(key, x); }
+        });
+    }
+
+    private LinearLayout.LayoutParams tile() {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(72), dp(72));
+        p.rightMargin = dp(6);
+        return p;
+    }
+
+    private void picker(final String key, JSONObject t) {
+        String chosen = t.optString(key);
+        LinearLayout row = new LinearLayout(this);
+        TextView none = Ui.pill(this, "Ninguno", chosen.isEmpty() ? Ui.BLUE : Ui.GRAY,
+                chosen.isEmpty() ? 0xFFFFFFFF : Ui.INK, new Runnable() { public void run() { set(key, ""); } });
+        none.setTextSize(13);
+        row.addView(none, tile());
+        for (final String ref : Art.all(this)) {
+            ImageView v = thumb(ref, ref.equals(chosen));
+            v.setOnClickListener(new View.OnClickListener() { public void onClick(View x) { set(key, ref); } });
+            row.addView(v, tile());
+        }
+        strip(key, row);
+    }
+
+    private void gallery() {
+        LinearLayout row = new LinearLayout(this);
+        TextView add = Ui.pill(this, "＋\nSubir", Ui.BLUE, 0xFFFFFFFF, new Runnable() {
+            public void run() { pick(PICK_DRAWING); }
+        });
+        add.setTextSize(13);
+        row.addView(add, tile());
+        for (final String ref : Art.all(this)) {
+            if (!ref.startsWith("mio:")) continue;
+            ImageView v = thumb(ref, false);
+            v.setOnClickListener(new View.OnClickListener() { public void onClick(View x) { options(ref); } });
+            row.addView(v, tile());
+        }
+        strip("mine", row);
+    }
+
+    private void options(final String ref) {
+        Ui.menu(this, "Mi dibujo", new String[]{"Quitar el fondo de papel", "Borrar"}, new Runnable[]{
+                new Runnable() { public void run() { clear(ref); } },
+                new Runnable() { public void run() { Art.remove(ref); store.touch(); draw(); } }});
+    }
+
+    private void clear(String ref) {
+        if (!Art.clearBackground(ref)) Toast.makeText(this, "No pude quitar el fondo", Toast.LENGTH_SHORT).show();
+        store.touch();
+        draw();
+    }
+
+    /** La vista previa cambia mientras se arrastra. */
+    private void slider(final Wallpaper preview, final String key, final int min, int max, int value) {
+        SeekBar bar = new SeekBar(this);
+        bar.setMax(max - min);
+        bar.setProgress(value - min);
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar s, int p, boolean user) {
+                if (!user) return;
+                store.set(key, min + p);
+                preview.apply(store.theme());
+            }
+            public void onStartTrackingTouch(SeekBar s) { }
+            public void onStopTrackingTouch(SeekBar s) { }
+        });
+        section.addView(bar, new LinearLayout.LayoutParams(-1, dp(40)));
     }
 
     private static String mark(String s, boolean on) { return on ? "✓ " + s : s; }
@@ -263,23 +355,30 @@ public class ThemeActivity extends Activity {
                         new Runnable() { public void run() { } }});
     }
 
-    private void pickPhoto() {
+    private void pickPhoto() { pick(PICK_BG); }
+
+    private void pick(int request) {
         try {
             startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                    .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), PICK_BG);
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), request);
         } catch (ActivityNotFoundException e) {
             Toast.makeText(this, "No encontré la galería", Toast.LENGTH_SHORT).show();
         }
     }
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
-        if (request != PICK_BG || result != RESULT_OK || data == null) return;
-        String path = Art.importPhoto(this, data.getData(), 1600);
-        if (path == null) {
+        if (result != RESULT_OK || data == null) return;
+        String made = request == PICK_DRAWING ? Art.addDrawing(this, data.getData())
+                : Art.importPhoto(this, data.getData(), 1600);
+        if (made == null) {
             Toast.makeText(this, "No pude leer esa imagen", Toast.LENGTH_SHORT).show();
-            return;
+        } else if (request == PICK_DRAWING) {
+            store.touch();
+            draw();
+            options(made);
+        } else {
+            store.set("photo", made);
+            set("bg", "foto");
         }
-        store.set("photo", path);
-        set("bg", "foto");
     }
 }

@@ -27,7 +27,7 @@ final class Wallpaper extends View {
         photo = bg.equals("foto") ? BitmapFactory.decodeFile(t.optString("photo")) : null;
         clouds = bg.equals("nubes") ? Art.drawing(getContext(), "nubes") : null;
         String m = t.optString("mascot");
-        mascot = m.isEmpty() ? null : Art.drawing(getContext(), m);
+        mascot = Art.load(getContext(), m);
         invalidate();
     }
 
@@ -50,8 +50,10 @@ final class Wallpaper extends View {
             c.restore();
         }
         if (mascot != null) {
-            float k = Math.min(w * .6f / mascot.getWidth(), h * .26f / mascot.getHeight());
-            float mw = mascot.getWidth() * k, mh = mascot.getHeight() * k, bottom = h * .85f;
+            float zoom = theme.optInt("size", 100) / 100f;
+            float k = zoom * Math.min(w * .6f / mascot.getWidth(), h * .26f / mascot.getHeight());
+            float mw = mascot.getWidth() * k, mh = mascot.getHeight() * k;
+            float bottom = h * theme.optInt("height", 85) / 100f;
             c.drawBitmap(mascot, null, new RectF((w - mw) / 2, bottom - mh, (w + mw) / 2, bottom), p);
         }
         if (theme.optBoolean("navidad")) christmas(c, w, h);
