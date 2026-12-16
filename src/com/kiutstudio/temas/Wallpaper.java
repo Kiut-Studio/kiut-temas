@@ -25,6 +25,7 @@ final class Wallpaper extends View {
         theme = t;
         String bg = t.optString("bg");
         photo = bg.equals("foto") ? BitmapFactory.decodeFile(t.optString("photo")) : null;
+        if (bg.equals("nochebuena")) photo = Art.asset(getContext(), "fondos/nochebuena.webp");
         clouds = bg.equals("nubes") ? Art.load(getContext(), "nubes") : null;
         pattern = bg.equals("patron") ? Art.load(getContext(), t.optString("pattern", "frutilla")) : null;
         String m = t.optString("mascot");

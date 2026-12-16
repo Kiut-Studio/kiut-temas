@@ -85,6 +85,13 @@ public class ThemeActivity extends Activity {
         page.addView(preview, new LinearLayout.LayoutParams(dp(200), dp(400)));
         ((LinearLayout.LayoutParams) preview.getLayoutParams()).gravity = Gravity.CENTER_HORIZONTAL;
 
+        title("En tu inicio de siempre");
+        label("Sin cambiar de launcher: poné el fondo y sumá widgets a juego.");
+        buttons(new String[]{"🖼  Poner fondo", "➕  Widgets"}, new Runnable[]{
+                new Runnable() { public void run() { wallpaperMenu(); } },
+                new Runnable() { public void run() { widgetMenu(); } }});
+        section = page;
+
         boolean home = isHome();
         page.addView(Ui.pill(this, home ? "✓ Ya es tu pantalla de inicio (cambiar)" : "🏠 Usar como pantalla de inicio",
                 home ? Ui.CARD : Ui.BLUE, home ? Ui.INK : 0xFFFFFFFF, new Runnable() { public void run() { chooseHome(); } }));
@@ -112,6 +119,8 @@ public class ThemeActivity extends Activity {
         String bg = t.optString("bg");
         buttons(new String[]{mark("Nubes", bg.equals("nubes")), mark("Liso", bg.equals("color")), mark("Patrón", bg.equals("patron")), mark("Foto", bg.equals("foto"))},
                 new Runnable[]{new Runnable() { public void run() { set("bg", "nubes"); } }, new Runnable() { public void run() { set("bg", "color"); } }, new Runnable() { public void run() { set("bg", "patron"); } }, new Runnable() { public void run() { pickPhoto(); } }});
+        buttons(new String[]{mark("✨ Escena Nochebuena", bg.equals("nochebuena"))},
+                new Runnable[]{new Runnable() { public void run() { set("bg", "nochebuena"); } }});
         colors(BACKGROUNDS, "color", t);
         if (bg.equals("patron")) {
             label("Dibujo que se repite");
@@ -157,6 +166,68 @@ public class ThemeActivity extends Activity {
         page.addView(help);
         page.addView(Ui.pill(this, "Listo", Ui.BLUE, 0xFFFFFFFF, new Runnable() { public void run() { finish(); } }));
         scroll.post(new Runnable() { public void run() { scroll.scrollTo(0, y); } });
+    }
+
+    private void wallpaperMenu() {
+        Ui.menu(this, "Poner «" + store.current() + "» como fondo", new String[]{"Inicio y bloqueo", "Solo inicio", "Solo bloqueo"},
+                new Runnable[]{new Runnable() { public void run() { applyWallpaper(3); } },
+                        new Runnable() { public void run() { applyWallpaper(1); } },
+                        new Runnable() { public void run() { applyWallpaper(2); } }});
+    }
+
+    /** where: 1 inicio, 2 bloqueo, 3 los dos. */
+    private void applyWallpaper(final int where) {
+        android.util.DisplayMetrics m = new android.util.DisplayMetrics();
+        getWindowManager().getDefaultDisplay().getRealMetrics(m);
+        Wallpaper w = new Wallpaper(this);
+        w.apply(store.theme());
+        w.measure(View.MeasureSpec.makeMeasureSpec(m.widthPixels, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(m.heightPixels, View.MeasureSpec.EXACTLY));
+        w.layout(0, 0, m.widthPixels, m.heightPixels);
+        final android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(m.widthPixels, m.heightPixels,
+                android.graphics.Bitmap.Config.ARGB_8888);
+        w.draw(new android.graphics.Canvas(b));
+        new Thread(new Runnable() {
+            public void run() {
+                String result = "Fondo puesto ✓";
+                try {
+                    android.app.WallpaperManager wm = android.app.WallpaperManager.getInstance(getApplicationContext());
+                    // Elegir inicio o bloqueo existe desde Android 7 (no está en el android.jar usado).
+                    android.app.WallpaperManager.class.getMethod("setBitmap", android.graphics.Bitmap.class,
+                            android.graphics.Rect.class, boolean.class, int.class).invoke(wm, b, null, true, where);
+                } catch (Exception e) { result = "El teléfono no dejó cambiar el fondo"; }
+                final String done = result;
+                runOnUiThread(new Runnable() {
+                    public void run() { Toast.makeText(getApplicationContext(), done, Toast.LENGTH_LONG).show(); }
+                });
+            }
+        }).start();
+    }
+
+    private void widgetMenu() {
+        Runnable[] actions = new Runnable[HomeWidget.ALL.length];
+        for (int i = 0; i < actions.length; i++) {
+            final Class<?> type = HomeWidget.ALL[i];
+            actions[i] = new Runnable() { public void run() { pin(type); } };
+        }
+        Ui.menu(this, "Agregar al inicio", HomeWidget.NAMES, actions);
+    }
+
+    private void pin(Class<?> type) {
+        boolean asked = false;
+        try {
+            android.appwidget.AppWidgetManager m = android.appwidget.AppWidgetManager.getInstance(this);
+            asked = (Boolean) android.appwidget.AppWidgetManager.class.getMethod("requestPinAppWidget",
+                    android.content.ComponentName.class, Bundle.class, android.app.PendingIntent.class)
+                    .invoke(m, new android.content.ComponentName(this, type), null, null);
+        } catch (Exception e) { asked = false; }
+        if (!asked) Toast.makeText(this, "Agregalo a mano: mantené apretado el inicio > Widgets > Kiut Temas",
+                Toast.LENGTH_LONG).show();
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        HomeWidget.refresh(getApplicationContext());
     }
 
     private boolean isHome() {
@@ -592,6 +663,8 @@ public class ThemeActivity extends Activity {
             options(made);
         } else {
             store.set("photo", made);
+            android.graphics.Bitmap picked = android.graphics.BitmapFactory.decodeFile(made);
+            if (picked != null) store.set("frameColor", Art.accent(picked)); // combina con la foto
             set("bg", "foto");
         }
     }

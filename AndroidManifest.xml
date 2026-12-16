@@ -2,6 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.kiutstudio.temas">
   <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES"/>
   <uses-permission android:name="android.permission.INTERNET"/>
+  <uses-permission android:name="android.permission.SET_WALLPAPER"/>
   <queries>
     <intent>
       <action android:name="android.intent.action.MAIN"/>
@@ -36,5 +37,25 @@
     </activity>
     <provider android:name=".ShareProvider" android:authorities="com.kiutstudio.temas.share"
         android:exported="false" android:grantUriPermissions="true"/>
+    <receiver android:name=".HomeWidget$Pet" android:label="Mascota kiut" android:exported="false">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_pet"/>
+    </receiver>
+    <receiver android:name=".HomeWidget$Count" android:label="Cuenta regresiva kiut" android:exported="false">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_count"/>
+    </receiver>
+    <receiver android:name=".HomeWidget$Clock" android:label="Reloj kiut" android:exported="false">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_clock"/>
+    </receiver>
+    <receiver android:name=".HomeWidget$Cal" android:label="Calendario kiut" android:exported="false">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_cal"/>
+    </receiver>
+    <receiver android:name=".HomeWidget$Photo" android:label="Marco de fotos kiut" android:exported="false">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_photo"/>
+    </receiver>
   </application>
 </manifest>

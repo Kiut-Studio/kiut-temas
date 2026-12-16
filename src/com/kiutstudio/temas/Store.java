@@ -24,6 +24,7 @@ final class Store {
             p.edit().putString("themes", all.toString()).putString("current", "Navidad").apply();
         }
         presets();
+        scene();
     }
 
     /** Temas que vienen con la app. Se agregan una sola vez: si se borran, no vuelven. */
@@ -38,6 +39,15 @@ final class Store {
             preset(all, "Halloween", "patron", 0xFF2E1F47, 0xFFE89A2C, "dina_calabaza", "calabaza", "", 0xFFFFFFFF, "circulo");
         } catch (JSONException e) { throw new IllegalStateException(e); }
         p.edit().putString("themes", all.toString()).putBoolean("presets2", true).apply();
+    }
+
+    private void scene() {
+        if (p.getBoolean("presets3", false)) return;
+        JSONObject all = themes();
+        try {
+            preset(all, "Nochebuena", "nochebuena", 0xFF1E284A, 0xFFE04650, "", "", "", 0xFFFFFFFF, "redondo");
+        } catch (JSONException e) { throw new IllegalStateException(e); }
+        p.edit().putString("themes", all.toString()).putBoolean("presets3", true).apply();
     }
 
     private static void preset(JSONObject all, String name, String bg, int color, int frameColor, String mascot,

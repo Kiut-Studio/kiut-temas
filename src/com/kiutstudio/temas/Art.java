@@ -31,7 +31,11 @@ final class Art {
     }
 
     static Bitmap drawing(Context c, String name) {
-        try (InputStream in = c.getAssets().open("dibujos/" + name + ".webp")) {
+        return asset(c, "dibujos/" + name + ".webp");
+    }
+
+    static Bitmap asset(Context c, String path) {
+        try (InputStream in = c.getAssets().open(path)) {
             return BitmapFactory.decodeStream(in);
         } catch (IOException e) { return null; }
     }
@@ -131,6 +135,21 @@ final class Art {
     private static boolean near(int a, int b) {
         return Math.abs(((a >> 16) & 255) - ((b >> 16) & 255)) + Math.abs(((a >> 8) & 255) - ((b >> 8) & 255))
                 + Math.abs((a & 255) - (b & 255)) < 70;
+    }
+
+    /** El color más vivo y repetido de una imagen, para combinar marcos y reloj. */
+    static int accent(Bitmap b) {
+        Bitmap s = Bitmap.createScaledBitmap(b, 40, 40, true);
+        float[] weight = new float[24], hsv = new float[3];
+        for (int y = 0; y < 40; y++)
+            for (int x = 0; x < 40; x++) {
+                android.graphics.Color.colorToHSV(s.getPixel(x, y), hsv);
+                if (hsv[1] > .25f && hsv[2] > .25f) weight[(int) (hsv[0] / 15) % 24] += hsv[1] * hsv[2];
+            }
+        int best = 0;
+        for (int i = 1; i < 24; i++) if (weight[i] > weight[best]) best = i;
+        if (weight[best] == 0) return 0xFFC83746;
+        return android.graphics.Color.HSVToColor(new float[]{best * 15 + 7.5f, .7f, .78f});
     }
 
     /** Encaja el dibujo dentro de la caja sin deformarlo. */
