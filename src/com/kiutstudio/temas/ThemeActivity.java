@@ -89,6 +89,12 @@ public class ThemeActivity extends Activity {
         page.addView(Ui.pill(this, home ? "✓ Ya es tu pantalla de inicio (cambiar)" : "🏠 Usar como pantalla de inicio",
                 home ? Ui.CARD : Ui.BLUE, home ? Ui.INK : 0xFFFFFFFF, new Runnable() { public void run() { chooseHome(); } }));
 
+        TextView how = Ui.pill(this, "❓  ¿Cómo se usa?", Ui.CARD, Ui.INK,
+                new Runnable() { public void run() { Tutorial.show(ThemeActivity.this); } });
+        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, -2);
+        hp.topMargin = dp(8);
+        page.addView(how, hp);
+
         title("Tema: " + store.current());
         buttons(new String[]{"Cambiar", "Nuevo", "Borrar"}, new Runnable[]{new Runnable() { public void run() { choose(); } }, new Runnable() { public void run() { create(); } }, new Runnable() { public void run() { remove(); } }});
 

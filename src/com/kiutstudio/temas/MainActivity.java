@@ -77,6 +77,7 @@ public class MainActivity extends Activity implements Swipe.Listener {
         loadApps();
         firstRun();
         if (!signature().equals(shown)) build();
+        if (store.firstTime("tutorial")) Tutorial.show(this);
     }
 
     @Override protected void onNewIntent(Intent i) {

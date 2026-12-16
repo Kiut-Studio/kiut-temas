@@ -103,6 +103,13 @@ final class Store {
     /** Para que el inicio se rearme cuando cambian los dibujos subidos. */
     void touch() { p.edit().putInt("rev", p.getInt("rev", 0) + 1).apply(); }
 
+    /** true una sola vez. */
+    boolean firstTime(String key) {
+        if (p.getBoolean(key, false)) return false;
+        p.edit().putBoolean(key, true).apply();
+        return true;
+    }
+
     boolean has(String key) { return p.contains(key); }
 
     List<String> list(String key) {
