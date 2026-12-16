@@ -20,7 +20,7 @@ final class Updates {
     static void check(final Activity a, final Store store, final boolean asked) {
         long now = System.currentTimeMillis();
         String last = store.text("checked", "0");
-        if (!asked && now - Long.parseLong(last) < 6 * 3600 * 1000L) return;
+        if (!asked && now - Long.parseLong(last) < 30 * 60 * 1000L) return;
         new Thread(new Runnable() {
             public void run() {
                 try {

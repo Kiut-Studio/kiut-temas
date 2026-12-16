@@ -148,7 +148,7 @@ public class ThemeActivity extends Activity {
 
         widgets();
 
-        page.addView(Ui.pill(this, "🔄  Buscar actualizaciones", Ui.CARD, Ui.INK,
+        page.addView(Ui.pill(this, "🔄  Buscar actualizaciones (tenés la " + version() + ")", Ui.CARD, Ui.INK,
                 new Runnable() { public void run() { Updates.check(ThemeActivity.this, store, true); } }),
                 new LinearLayout.LayoutParams(hp));
 
@@ -437,6 +437,11 @@ public class ThemeActivity extends Activity {
         HorizontalScrollView h = new HorizontalScrollView(this);
         h.addView(row);
         section.addView(h);
+    }
+
+    private String version() {
+        try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
+        catch (android.content.pm.PackageManager.NameNotFoundException e) { throw new IllegalStateException(e); }
     }
 
     private void themeCards() {
