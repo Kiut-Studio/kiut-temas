@@ -10,7 +10,8 @@ App de temas kiut para Android, de **Kiut Studio**. Es una pantalla de inicio (l
 - Subir dibujos propios (con opción de quitar el papel) y usarlos como personaje, marco, adorno o ícono.
 - Compartir un tema como archivo `.kiut` (por WhatsApp) y abrir los recibidos.
 - Carpetas, con selección de muchas apps a la vez; arrastrar íconos; carpeta Juegos automática.
-- Widgets propios: cuenta regresiva y marco de fotos.
+- Widgets propios: cuenta regresiva, marco de fotos, calendario y mascota; tres estilos de reloj.
+- Avisa cuando hay una versión nueva en https://kiut-studio.github.io/ y la descarga con un toque.
 - Editor: mantené apretado un hueco del inicio → **Mis temas**.
 
 Todavía no admite widgets de otras apps. No cambia la pantalla de bloqueo ni la barra de estado.

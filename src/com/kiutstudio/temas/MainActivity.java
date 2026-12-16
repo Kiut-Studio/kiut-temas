@@ -86,6 +86,7 @@ public class MainActivity extends Activity implements Swipe.Listener {
         sortGames();
         if (!signature().equals(shown)) build();
         if (store.firstTime("tutorial")) Tutorial.show(this);
+        else Updates.check(this, store, false);
     }
 
     @Override protected void onNewIntent(Intent i) {
@@ -158,9 +159,16 @@ public class MainActivity extends Activity implements Swipe.Listener {
 
         home = new Swipe(this, this);
         home.setOrientation(LinearLayout.VERTICAL);
-        home.addView(clock("H:mm", "h:mm", 64, text), new LinearLayout.LayoutParams(-1, -2));
-        home.addView(clock("EEEE d 'de' MMMM", "EEEE d 'de' MMMM", 16, text));
-        ((LinearLayout.LayoutParams) home.getChildAt(0).getLayoutParams()).topMargin = dp(36);
+        int style = store.number("clockStyle", 0);
+        if (style == 0) {
+            home.addView(clock("H:mm", "h:mm", 64, text), new LinearLayout.LayoutParams(-1, -2));
+            home.addView(clock("EEEE d 'de' MMMM", "EEEE d 'de' MMMM", 16, text));
+        } else {
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, -2);
+            cp.gravity = Gravity.CENTER_HORIZONTAL;
+            home.addView(Extra.clock(this, theme, style == 1), cp);
+        }
+        ((LinearLayout.LayoutParams) home.getChildAt(0).getLayoutParams()).topMargin = dp(style == 0 ? 36 : 22);
         addWidgets();
         grid = new FrameLayout(this);
         open = 0;
@@ -191,13 +199,13 @@ public class MainActivity extends Activity implements Swipe.Listener {
     }
 
     private void addWidgets() {
-        boolean count = store.on("countOn"), photo = store.on("frameOn");
-        if (!count && !photo) return;
         LinearLayout row = new LinearLayout(this);
         row.setPadding(dp(14), dp(14), dp(14), 0);
-        if (count) widget(row, Widgets.countdown(this, store), "countOn", "Cuenta regresiva");
-        if (photo) widget(row, Widgets.frame(this, store, theme), "frameOn", "Marco de fotos");
-        home.addView(row, new LinearLayout.LayoutParams(-1, dp(132)));
+        if (store.on("countOn")) widget(row, Widgets.countdown(this, store), "countOn", "Cuenta regresiva");
+        if (store.on("frameOn")) widget(row, Widgets.frame(this, store, theme), "frameOn", "Marco de fotos");
+        if (store.on("calOn")) widget(row, Extra.calendar(this, theme), "calOn", "Calendario");
+        if (store.on("petOn")) widget(row, Extra.pet(this, theme), "petOn", "Mascota");
+        if (row.getChildCount() > 0) home.addView(row, new LinearLayout.LayoutParams(-1, dp(132)));
     }
 
     private void widget(LinearLayout row, View v, final String key, final String title) {
@@ -209,7 +217,8 @@ public class MainActivity extends Activity implements Swipe.Listener {
                 return true;
             }
         });
-        v.setOnClickListener(new View.OnClickListener() { public void onClick(View x) { openThemes(); } });
+        if (key.equals("petOn")) v.setClickable(true);
+        else v.setOnClickListener(new View.OnClickListener() { public void onClick(View x) { openThemes(); } });
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, 1);
         p.setMargins(dp(5), 0, dp(5), 0);
         row.addView(v, p);

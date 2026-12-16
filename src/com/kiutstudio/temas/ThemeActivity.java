@@ -144,6 +144,10 @@ public class ThemeActivity extends Activity {
 
         widgets();
 
+        page.addView(Ui.pill(this, "🔄  Buscar actualizaciones", Ui.CARD, Ui.INK,
+                new Runnable() { public void run() { Updates.check(ThemeActivity.this, store, true); } }),
+                new LinearLayout.LayoutParams(hp));
+
         TextView help = Ui.text(this, "Para cambiar el ícono de una app, mantenela apretada en el inicio.", 13, Ui.SOFT, false);
         help.setPadding(dp(12), dp(14), dp(12), dp(10));
         page.addView(help);
@@ -171,11 +175,22 @@ public class ThemeActivity extends Activity {
     }
 
     private void widgets() {
-        title("Widgets del inicio");
+        title("Reloj");
+        int style = store.number("clockStyle", 0);
+        buttons(new String[]{mark("Clásico", style == 0), mark("Con dibujo", style == 1), mark("Tarjeta", style == 2)},
+                new Runnable[]{new Runnable() { public void run() { store.put("clockStyle", 0); draw(); } },
+                        new Runnable() { public void run() { store.put("clockStyle", 1); draw(); } },
+                        new Runnable() { public void run() { store.put("clockStyle", 2); draw(); } }});
+
+        title("Widgets del inicio (hasta 2)");
         final boolean count = store.on("countOn"), photo = store.on("frameOn");
+        final boolean cal = store.on("calOn"), pet = store.on("petOn");
         buttons(new String[]{mark("Cuenta regresiva", count), mark("Marco de fotos", photo)}, new Runnable[]{
-                new Runnable() { public void run() { store.put("countOn", !count); draw(); } },
-                new Runnable() { public void run() { store.put("frameOn", !photo); draw(); } }});
+                new Runnable() { public void run() { toggle("countOn"); } },
+                new Runnable() { public void run() { toggle("frameOn"); } }});
+        buttons(new String[]{mark("Calendario", cal), mark("Mascota", pet)}, new Runnable[]{
+                new Runnable() { public void run() { toggle("calOn"); } },
+                new Runnable() { public void run() { toggle("petOn"); } }});
         if (count) {
             int month = store.number("countMonth", 11), day = store.number("countDay", 25);
             label("Faltan " + Widgets.daysTo(month, day) + " días para " + store.text("countName", "Navidad")
@@ -190,6 +205,18 @@ public class ThemeActivity extends Activity {
                     new Runnable() { public void run() { pick(PICK_FRAME); } },
                     new Runnable() { public void run() { frameDrawing(); } }});
         }
+    }
+
+    /** Más de dos no entran sin apretar las apps. */
+    private void toggle(String key) {
+        int used = 0;
+        for (String k : new String[]{"countOn", "frameOn", "calOn", "petOn"}) if (store.on(k)) used++;
+        if (!store.on(key) && used >= 2) {
+            Toast.makeText(this, "Primero apagá otro widget", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        store.put(key, !store.on(key));
+        draw();
     }
 
     private void countDate() {
