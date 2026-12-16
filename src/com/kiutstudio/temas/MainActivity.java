@@ -137,7 +137,8 @@ public class MainActivity extends Activity implements Swipe.Listener {
         store.save("home", home);
     }
 
-    private String signature() { return store.signature() + apps.keySet(); }
+    private String signature() { return store.signature() + apps.keySet()
+            + java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR); }
 
     private void build() {
         shown = signature();
@@ -160,6 +161,7 @@ public class MainActivity extends Activity implements Swipe.Listener {
         home.addView(clock("H:mm", "h:mm", 64, text), new LinearLayout.LayoutParams(-1, -2));
         home.addView(clock("EEEE d 'de' MMMM", "EEEE d 'de' MMMM", 16, text));
         ((LinearLayout.LayoutParams) home.getChildAt(0).getLayoutParams()).topMargin = dp(36);
+        addWidgets();
         grid = new FrameLayout(this);
         open = 0;
         LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(-1, 0, 1);
@@ -186,6 +188,31 @@ public class MainActivity extends Activity implements Swipe.Listener {
         grid.addOnLayoutChangeListener(new View.OnLayoutChangeListener() { public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
             if (b - t != ob - ot) v.post(new Runnable() { public void run() { fillGrid(); } });
         } });
+    }
+
+    private void addWidgets() {
+        boolean count = store.on("countOn"), photo = store.on("frameOn");
+        if (!count && !photo) return;
+        LinearLayout row = new LinearLayout(this);
+        row.setPadding(dp(14), dp(14), dp(14), 0);
+        if (count) widget(row, Widgets.countdown(this, store), "countOn", "Cuenta regresiva");
+        if (photo) widget(row, Widgets.frame(this, store, theme), "frameOn", "Marco de fotos");
+        home.addView(row, new LinearLayout.LayoutParams(-1, dp(132)));
+    }
+
+    private void widget(LinearLayout row, View v, final String key, final String title) {
+        v.setOnLongClickListener(new View.OnLongClickListener() {
+            public boolean onLongClick(View x) {
+                Ui.menu(MainActivity.this, title, new String[]{"Configurar", "Quitar"}, new Runnable[]{
+                        new Runnable() { public void run() { openThemes(); } },
+                        new Runnable() { public void run() { store.put(key, false); build(); } }});
+                return true;
+            }
+        });
+        v.setOnClickListener(new View.OnClickListener() { public void onClick(View x) { openThemes(); } });
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, 1);
+        p.setMargins(dp(5), 0, dp(5), 0);
+        row.addView(v, p);
     }
 
     private TextClock clock(String h24, String h12, int size, int color) {

@@ -14,6 +14,7 @@ final class Tutorial {
             {"🎨", "Armá tu tema", "El botón Mis temas está abajo en el cajón. «Nuevo» copia el tema actual; después cambiá fondo, marco, colores y personaje. Se guarda solo."},
             {"✏️", "Tus dibujos", "En «Mis dibujos» tocá Subir y quitale el fondo de papel. Después elegilo en Marco, Adornos o Personaje."},
             {"👆", "Cada app", "Mantené apretada una app y arrastrala. Soltala encima de otra para hacer una carpeta. Si la soltás sin moverla, se abre el menú. Los juegos se juntan solos."},
+            {"⏳", "Widgets", "En Mis temas podés prender la cuenta regresiva y el marco de fotos. Mantené apretado un widget para configurarlo o quitarlo."},
             {"📤", "Compartí", "«Compartir este tema» lo manda por WhatsApp. El otro lo abre con «Abrir un tema recibido»."},
     };
 

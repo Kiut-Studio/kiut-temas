@@ -28,7 +28,7 @@ import java.io.IOException;
 
 /** Editor de temas. Cada cambio se guarda solo en el tema elegido. */
 public class ThemeActivity extends Activity {
-    private static final int PICK_BG = 2, PICK_DRAWING = 3, PICK_THEME = 4;
+    private static final int PICK_BG = 2, PICK_DRAWING = 3, PICK_THEME = 4, PICK_FRAME = 5;
     private static final int[] BACKGROUNDS = {0xFFFFF4EE, 0xFFFFEEF2, 0xFFFFDDE4, 0xFFE8F6EC,
             0xFFE5F1FF, 0xFFF1E9FF, 0xFFFFF6CC, 0xFF23284A};
     private static final int[] ACCENTS = {0xFFC83746, 0xFFE57C98, 0xFF468C5A, 0xFF4A7FD1,
@@ -142,6 +142,8 @@ public class ThemeActivity extends Activity {
         label("Altura (izquierda arriba, derecha abajo)");
         slider(w, "height", 35, 100, t.optInt("height", 85));
 
+        widgets();
+
         TextView help = Ui.text(this, "Para cambiar el ícono de una app, mantenela apretada en el inicio.", 13, Ui.SOFT, false);
         help.setPadding(dp(12), dp(14), dp(12), dp(10));
         page.addView(help);
@@ -166,6 +168,91 @@ public class ThemeActivity extends Activity {
     @Override protected void onRestart() {
         super.onRestart();
         draw();
+    }
+
+    private void widgets() {
+        title("Widgets del inicio");
+        final boolean count = store.on("countOn"), photo = store.on("frameOn");
+        buttons(new String[]{mark("Cuenta regresiva", count), mark("Marco de fotos", photo)}, new Runnable[]{
+                new Runnable() { public void run() { store.put("countOn", !count); draw(); } },
+                new Runnable() { public void run() { store.put("frameOn", !photo); draw(); } }});
+        if (count) {
+            int month = store.number("countMonth", 11), day = store.number("countDay", 25);
+            label("Faltan " + Widgets.daysTo(month, day) + " días para " + store.text("countName", "Navidad")
+                    + " (" + day + "/" + (month + 1) + ", se repite cada año)");
+            buttons(new String[]{"Cambiar nombre", "Cambiar fecha"}, new Runnable[]{
+                    new Runnable() { public void run() { countName(); } },
+                    new Runnable() { public void run() { countDate(); } }});
+        }
+        if (photo) {
+            label("En el marco");
+            buttons(new String[]{"Foto de la galería", "Un dibujo"}, new Runnable[]{
+                    new Runnable() { public void run() { pick(PICK_FRAME); } },
+                    new Runnable() { public void run() { frameDrawing(); } }});
+        }
+    }
+
+    private void countDate() {
+        java.util.Calendar now = java.util.Calendar.getInstance();
+        new android.app.DatePickerDialog(this, new android.app.DatePickerDialog.OnDateSetListener() {
+            public void onDateSet(android.widget.DatePicker v, int year, int month, int day) {
+                store.put("countMonth", month);
+                store.put("countDay", day);
+                draw();
+            }
+        }, now.get(java.util.Calendar.YEAR), store.number("countMonth", 11), store.number("countDay", 25)).show();
+    }
+
+    private void countName() {
+        final EditText input = new EditText(this);
+        input.setText(store.text("countName", "Navidad"));
+        input.setSingleLine(true);
+        input.setBackground(Ui.box(this, Ui.GRAY, 20));
+        input.setPadding(dp(18), dp(14), dp(18), dp(14));
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.addView(input, new LinearLayout.LayoutParams(-1, -2));
+        final Dialog[] d = new Dialog[1];
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.topMargin = dp(12);
+        body.addView(Ui.pill(this, "Guardar", Ui.BLUE, 0xFFFFFFFF, new Runnable() {
+            public void run() {
+                String name = input.getText().toString().trim();
+                if (name.isEmpty()) return;
+                d[0].dismiss();
+                store.put("countName", name);
+                draw();
+            }
+        }), p);
+        d[0] = Ui.sheet(this, "¿Para qué estás contando?", body);
+    }
+
+    private void frameDrawing() {
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        final Dialog[] d = new Dialog[1];
+        LinearLayout row = null;
+        int n = 0;
+        for (final String ref : Art.all(this)) {
+            if (n % 4 == 0) {
+                row = new LinearLayout(this);
+                body.addView(row);
+            }
+            ImageView v = thumb(ref, false);
+            v.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View x) {
+                    d[0].dismiss();
+                    store.put("frameSource", "dibujo:" + ref);
+                    draw();
+                }
+            });
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(72), 1);
+            p.setMargins(dp(3), dp(3), dp(3), dp(3));
+            row.addView(v, p);
+            n++;
+        }
+        while (row != null && n++ % 4 != 0) row.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        d[0] = Ui.sheet(this, "Dibujo del marco", body);
     }
 
     private void label(String s) {
@@ -427,6 +514,11 @@ public class ThemeActivity extends Activity {
         }
         String made = request == PICK_DRAWING ? Art.addDrawing(this, data.getData())
                 : Art.importPhoto(this, data.getData(), 1600);
+        if (request == PICK_FRAME && made != null) {
+            store.put("frameSource", "foto:" + made);
+            draw();
+            return;
+        }
         if (made == null) {
             Toast.makeText(this, "No pude leer esa imagen", Toast.LENGTH_SHORT).show();
         } else if (request == PICK_DRAWING) {

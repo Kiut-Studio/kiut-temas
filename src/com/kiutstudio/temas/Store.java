@@ -143,6 +143,18 @@ final class Store {
         p.edit().putString("folders", all.toString()).apply();
     }
 
+    String text(String key, String def) { return p.getString(key, def); }
+    int number(String key, int def) { return p.getInt(key, def); }
+    boolean on(String key) { return p.getBoolean(key, false); }
+
+    void put(String key, Object value) {
+        SharedPreferences.Editor e = p.edit();
+        if (value instanceof Boolean) e.putBoolean(key, (Boolean) value);
+        else if (value instanceof Integer) e.putInt(key, (Integer) value);
+        else e.putString(key, (String) value);
+        e.apply();
+    }
+
     boolean has(String key) { return p.contains(key); }
 
     List<String> list(String key) {
