@@ -63,6 +63,8 @@ public class MainActivity extends Activity implements Swipe.Listener {
     private EditText search;
     private int page, pages = 1;
     private String picking, shown;
+    private int rows = 1;
+    private Drag held;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -79,6 +81,7 @@ public class MainActivity extends Activity implements Swipe.Listener {
         super.onResume();
         loadApps();
         firstRun();
+        sortGames();
         if (!signature().equals(shown)) build();
         if (store.firstTime("tutorial")) Tutorial.show(this);
     }
@@ -173,6 +176,7 @@ public class MainActivity extends Activity implements Swipe.Listener {
         root.addView(home);
 
         root.addView(buildDrawer(text, base));
+        root.setOnDragListener(dragging);
         setContentView(root);
 
         for (String key : installed("dock")) dock.addView(cell(key, false, true), weight());
@@ -207,7 +211,8 @@ public class MainActivity extends Activity implements Swipe.Listener {
     private void fillGrid() {
         if (grid == null || grid.getHeight() == 0) return;
         List<String> keys = installed("home");
-        int rows = Math.max(1, grid.getHeight() / dp(96)), size = rows * COLUMNS;
+        rows = Math.max(1, grid.getHeight() / dp(96));
+        int size = rows * COLUMNS;
         pages = Math.max(1, (keys.size() + size - 1) / size);
         page = Math.max(0, Math.min(page, pages - 1));
         grid.removeAllViews();
