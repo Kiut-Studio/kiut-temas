@@ -1,0 +1,82 @@
+package com.kiutstudio.temas;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.BitmapShader;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
+import android.graphics.Shader;
+import android.view.View;
+import org.json.JSONObject;
+import java.util.Random;
+
+/** Fondo del tema: color, nubes o foto, con personaje y adornos. */
+final class Wallpaper extends View {
+    private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private JSONObject theme = new JSONObject();
+    private Bitmap photo, clouds, mascot;
+
+    Wallpaper(Context c) { super(c); }
+
+    void apply(JSONObject t) {
+        theme = t;
+        String bg = t.optString("bg");
+        photo = bg.equals("foto") ? BitmapFactory.decodeFile(t.optString("photo")) : null;
+        clouds = bg.equals("nubes") ? Art.drawing(getContext(), "nubes") : null;
+        String m = t.optString("mascot");
+        mascot = m.isEmpty() ? null : Art.drawing(getContext(), m);
+        invalidate();
+    }
+
+    @Override protected void onDraw(Canvas c) {
+        int w = getWidth(), h = getHeight();
+        c.drawColor(theme.optInt("color", 0xFFFFF4EE));
+        if (photo != null) {
+            float k = Math.max((float) w / photo.getWidth(), (float) h / photo.getHeight());
+            float pw = photo.getWidth() * k, ph = photo.getHeight() * k;
+            c.drawBitmap(photo, null, new RectF((w - pw) / 2, (h - ph) / 2, (w + pw) / 2, (h + ph) / 2), p);
+        }
+        if (clouds != null) {
+            float k = w * .66f / clouds.getWidth();
+            c.save();
+            c.scale(k, k);
+            Paint tile = new Paint(Paint.FILTER_BITMAP_FLAG);
+            tile.setShader(new BitmapShader(clouds, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT));
+            tile.setAlpha(90);
+            c.drawRect(0, 0, w / k, h / k, tile);
+            c.restore();
+        }
+        if (mascot != null) {
+            float k = Math.min(w * .6f / mascot.getWidth(), h * .26f / mascot.getHeight());
+            float mw = mascot.getWidth() * k, mh = mascot.getHeight() * k, bottom = h * .85f;
+            c.drawBitmap(mascot, null, new RectF((w - mw) / 2, bottom - mh, (w + mw) / 2, bottom), p);
+        }
+        if (theme.optBoolean("navidad")) christmas(c, w, h);
+    }
+
+    private void christmas(Canvas c, int w, int h) {
+        Random r = new Random(4);
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(0xFFFFFFFF);
+        for (int i = 0; i < 90; i++)
+            c.drawCircle(r.nextInt(w + 1), r.nextInt(h + 1), w * (.004f + r.nextFloat() * .006f), p);
+        float span = w / 3f, sag = w * .045f, y0 = w * .015f;
+        Path wire = new Path();
+        wire.moveTo(0, y0);
+        for (int i = 0; i < 3; i++) wire.quadTo(i * span + span / 2, y0 + sag * 2, (i + 1) * span, y0);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(w * .007f);
+        p.setColor(0xFF3C6E46);
+        c.drawPath(wire, p);
+        p.setStyle(Paint.Style.FILL);
+        int[] colors = {0xFFE04650, 0xFFFFC83C, 0xFF50A064};
+        for (int i = 0; i < 15; i++) {
+            float t = (i % 5 + .5f) / 5, x = (i / 5) * span + t * span, y = y0 + 4 * sag * t * (1 - t);
+            p.setColor(colors[i % 3]);
+            c.drawOval(new RectF(x - w * .012f, y, x + w * .012f, y + w * .032f), p);
+        }
+    }
+}

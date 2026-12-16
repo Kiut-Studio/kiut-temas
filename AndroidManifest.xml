@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.kiutstudio.temas">
+  <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES"/>
+  <queries>
+    <intent>
+      <action android:name="android.intent.action.MAIN"/>
+      <category android:name="android.intent.category.LAUNCHER"/>
+    </intent>
+    <intent><action android:name="android.intent.action.DIAL"/></intent>
+    <intent><action android:name="android.intent.action.SENDTO"/><data android:scheme="smsto"/></intent>
+    <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent>
+    <intent><action android:name="android.media.action.STILL_IMAGE_CAMERA"/></intent>
+  </queries>
+  <application android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:theme="@style/Kiut" android:allowBackup="true">
+    <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
+        android:screenOrientation="portrait" android:stateNotNeeded="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.HOME"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+      </intent-filter>
+    </activity>
+    <activity android:name=".ThemeActivity" android:exported="false" android:screenOrientation="portrait"/>
+  </application>
+</manifest>

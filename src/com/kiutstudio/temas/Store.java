@@ -1,0 +1,103 @@
+package com.kiutstudio.temas;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+
+/** Todo lo que se guarda: temas, tema elegido, apps del inicio y del dock. */
+final class Store {
+    private final SharedPreferences p;
+
+    Store(Context c) {
+        p = c.getSharedPreferences("kiut", Context.MODE_PRIVATE);
+        if (!p.contains("themes")) {
+            JSONObject all = new JSONObject();
+            try {
+                all.put("Navidad", make("nubes", 0xFFFFF4EE, 0xFFC83746, true, "dina"));
+                all.put("Nubes", make("nubes", 0xFFFFEEF2, 0xFFE57C98, false, "sofi"));
+            } catch (JSONException e) { throw new IllegalStateException(e); }
+            p.edit().putString("themes", all.toString()).putString("current", "Navidad").apply();
+        }
+    }
+
+    private static JSONObject make(String bg, int color, int frameColor, boolean xmas, String mascot) throws JSONException {
+        return new JSONObject().put("bg", bg).put("color", color).put("frame", "redondo")
+                .put("frameColor", frameColor).put("textColor", 0xFF50302D).put("navidad", xmas)
+                .put("mascot", mascot).put("photo", "").put("icons", new JSONObject());
+    }
+
+    JSONObject themes() {
+        try { return new JSONObject(p.getString("themes", "{}")); }
+        catch (JSONException e) { return new JSONObject(); }
+    }
+
+    List<String> names() {
+        List<String> out = new ArrayList<>();
+        for (Iterator<String> i = themes().keys(); i.hasNext(); ) out.add(i.next());
+        java.util.Collections.sort(out);
+        return out;
+    }
+
+    String current() { return p.getString("current", "Navidad"); }
+
+    void select(String name) { p.edit().putString("current", name).apply(); }
+
+    JSONObject theme() {
+        JSONObject t = themes().optJSONObject(current());
+        return t != null ? t : new JSONObject();
+    }
+
+    void set(String key, Object value) {
+        try {
+            JSONObject all = themes(), t = theme();
+            t.put(key, value);
+            all.put(current(), t);
+            p.edit().putString("themes", all.toString()).apply();
+        } catch (JSONException e) { throw new IllegalStateException(e); }
+    }
+
+    void setIcon(String app, String source) {
+        JSONObject icons = theme().optJSONObject("icons");
+        if (icons == null) icons = new JSONObject();
+        try {
+            if (source == null) icons.remove(app); else icons.put(app, source);
+        } catch (JSONException e) { throw new IllegalStateException(e); }
+        set("icons", icons);
+    }
+
+    /** Copia el tema actual con otro nombre y lo deja elegido. */
+    void duplicate(String name) {
+        try {
+            JSONObject all = themes();
+            all.put(name, new JSONObject(theme().toString()));
+            p.edit().putString("themes", all.toString()).putString("current", name).apply();
+        } catch (JSONException e) { throw new IllegalStateException(e); }
+    }
+
+    void delete() {
+        JSONObject all = themes();
+        if (all.length() < 2) return;
+        all.remove(current());
+        p.edit().putString("themes", all.toString()).putString("current", all.keys().next()).apply();
+    }
+
+    boolean has(String key) { return p.contains(key); }
+
+    List<String> list(String key) {
+        List<String> out = new ArrayList<>();
+        try {
+            JSONArray a = new JSONArray(p.getString(key, "[]"));
+            for (int i = 0; i < a.length(); i++) out.add(a.getString(i));
+        } catch (JSONException ignored) { }
+        return out;
+    }
+
+    void save(String key, List<String> values) {
+        p.edit().putString(key, new JSONArray(values).toString()).apply();
+    }
+}
