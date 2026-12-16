@@ -17,7 +17,7 @@ import java.util.Random;
 final class Wallpaper extends View {
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private JSONObject theme = new JSONObject();
-    private Bitmap photo, clouds, mascot;
+    private Bitmap photo, clouds, mascot, pattern;
 
     Wallpaper(Context c) { super(c); }
 
@@ -25,7 +25,8 @@ final class Wallpaper extends View {
         theme = t;
         String bg = t.optString("bg");
         photo = bg.equals("foto") ? BitmapFactory.decodeFile(t.optString("photo")) : null;
-        clouds = bg.equals("nubes") ? Art.drawing(getContext(), "nubes") : null;
+        clouds = bg.equals("nubes") ? Art.load(getContext(), "nubes") : null;
+        pattern = bg.equals("patron") ? Art.load(getContext(), t.optString("pattern", "frutilla")) : null;
         String m = t.optString("mascot");
         mascot = Art.load(getContext(), m);
         invalidate();
@@ -48,6 +49,15 @@ final class Wallpaper extends View {
             tile.setAlpha(90);
             c.drawRect(0, 0, w / k, h / k, tile);
             c.restore();
+        }
+        if (pattern != null) {
+            // Dibujo repetido en filas alternadas, suave para que se lean las letras.
+            float side = w * .13f, gap = w * .25f;
+            p.setAlpha(70);
+            for (int row = 0; row * gap < h; row++)
+                for (float x = (row % 2) * gap / 2; x < w; x += gap)
+                    Art.fit(c, pattern, new RectF(x, row * gap + side * .3f, x + side, row * gap + side * 1.3f), p);
+            p.setAlpha(255);
         }
         if (mascot != null) {
             float zoom = theme.optInt("size", 100) / 100f;

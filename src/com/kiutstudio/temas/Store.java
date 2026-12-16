@@ -23,6 +23,28 @@ final class Store {
             } catch (JSONException e) { throw new IllegalStateException(e); }
             p.edit().putString("themes", all.toString()).putString("current", "Navidad").apply();
         }
+        presets();
+    }
+
+    /** Temas que vienen con la app. Se agregan una sola vez: si se borran, no vuelven. */
+    private void presets() {
+        if (p.getBoolean("presets2", false)) return;
+        JSONObject all = themes();
+        try {
+            preset(all, "Frutillas", "patron", 0xFFFFE9EC, 0xFFD9486A, "sofi", "frutilla", "frutilla", 0xFF50302D, "circulo");
+            preset(all, "Pastelería", "patron", 0xFFFFF4DC, 0xFFE57C98, "torta", "pancito", "", 0xFF50302D, "redondo");
+            preset(all, "Dina", "color", 0xFFFFF0DA, 0xFFE89A2C, "dina_corre", "", "", 0xFF50302D, "redondo");
+            preset(all, "Noche", "nubes", 0xFF23284A, 0xFF8D66C9, "dina", "", "", 0xFFFFFFFF, "redondo");
+            preset(all, "Halloween", "patron", 0xFF2E1F47, 0xFFE89A2C, "dina_calabaza", "calabaza", "", 0xFFFFFFFF, "circulo");
+        } catch (JSONException e) { throw new IllegalStateException(e); }
+        p.edit().putString("themes", all.toString()).putBoolean("presets2", true).apply();
+    }
+
+    private static void preset(JSONObject all, String name, String bg, int color, int frameColor, String mascot,
+                               String pattern, String sticker, int textColor, String frame) throws JSONException {
+        if (all.has(name)) return; // no pisar uno propio con el mismo nombre
+        all.put(name, make(bg, color, frameColor, false, mascot).put("pattern", pattern)
+                .put("sticker", sticker).put("textColor", textColor).put("frame", frame));
     }
 
     private static JSONObject make(String bg, int color, int frameColor, boolean xmas, String mascot) throws JSONException {

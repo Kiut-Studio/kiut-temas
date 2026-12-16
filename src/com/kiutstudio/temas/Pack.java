@@ -22,7 +22,7 @@ import java.util.zip.ZipOutputStream;
 /** Archivo .kiut: un zip con theme.json y las imágenes propias como img/0, img/1… */
 final class Pack {
     private static final int LIMIT = 30 * 1024 * 1024;
-    private static final String[] REFS = {"photo", "mascot", "frameImage", "sticker"};
+    private static final String[] REFS = {"photo", "mascot", "frameImage", "sticker", "pattern"};
 
     static File export(Context c, String name, JSONObject theme) throws IOException, JSONException {
         JSONObject t = new JSONObject(theme.toString());

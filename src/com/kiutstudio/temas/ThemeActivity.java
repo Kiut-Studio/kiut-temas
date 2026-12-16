@@ -29,7 +29,7 @@ import java.io.IOException;
 /** Editor de temas. Cada cambio se guarda solo en el tema elegido. */
 public class ThemeActivity extends Activity {
     private static final int PICK_BG = 2, PICK_DRAWING = 3, PICK_THEME = 4, PICK_FRAME = 5;
-    private static final int[] BACKGROUNDS = {0xFFFFF4EE, 0xFFFFEEF2, 0xFFFFDDE4, 0xFFE8F6EC,
+    private static final int[] BACKGROUNDS = {0xFFFFF0DA, 0xFFFFE9EC, 0xFF2E1F47, 0xFFFFF4EE, 0xFFFFEEF2, 0xFFFFDDE4, 0xFFE8F6EC,
             0xFFE5F1FF, 0xFFF1E9FF, 0xFFFFF6CC, 0xFF23284A};
     private static final int[] ACCENTS = {0xFFC83746, 0xFFE57C98, 0xFF468C5A, 0xFF4A7FD1,
             0xFF8D66C9, 0xFFE89A2C, 0xFF7A5548, 0xFFFFFFFF};
@@ -95,9 +95,9 @@ public class ThemeActivity extends Activity {
         hp.topMargin = dp(8);
         page.addView(how, hp);
 
-        title("Tema: " + store.current());
-        buttons(new String[]{"Cambiar", "Nuevo", "Borrar"}, new Runnable[]{new Runnable() { public void run() { choose(); } }, new Runnable() { public void run() { create(); } }, new Runnable() { public void run() { remove(); } }});
-
+        title("Tus temas (usando: " + store.current() + ")");
+        themeCards();
+        buttons(new String[]{"Duplicar", "Borrar"}, new Runnable[]{new Runnable() { public void run() { create(); } }, new Runnable() { public void run() { remove(); } }});
         LinearLayout share = new LinearLayout(this);
         share.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
@@ -110,9 +110,13 @@ public class ThemeActivity extends Activity {
 
         title("Fondo");
         String bg = t.optString("bg");
-        buttons(new String[]{mark("Nubes", bg.equals("nubes")), mark("Liso", bg.equals("color")), mark("Foto", bg.equals("foto"))},
-                new Runnable[]{new Runnable() { public void run() { set("bg", "nubes"); } }, new Runnable() { public void run() { set("bg", "color"); } }, new Runnable() { public void run() { pickPhoto(); } }});
+        buttons(new String[]{mark("Nubes", bg.equals("nubes")), mark("Liso", bg.equals("color")), mark("Patrón", bg.equals("patron")), mark("Foto", bg.equals("foto"))},
+                new Runnable[]{new Runnable() { public void run() { set("bg", "nubes"); } }, new Runnable() { public void run() { set("bg", "color"); } }, new Runnable() { public void run() { set("bg", "patron"); } }, new Runnable() { public void run() { pickPhoto(); } }});
         colors(BACKGROUNDS, "color", t);
+        if (bg.equals("patron")) {
+            label("Dibujo que se repite");
+            picker("pattern", t);
+        }
 
         title("Mis dibujos");
         gallery();
@@ -435,21 +439,41 @@ public class ThemeActivity extends Activity {
         section.addView(h);
     }
 
-    private void choose() {
-        final String[] names = store.names().toArray(new String[0]);
-        String[] shown = new String[names.length];
-        Runnable[] actions = new Runnable[names.length];
-        for (int i = 0; i < names.length; i++) {
-            final String name = names[i];
-            shown[i] = name.equals(store.current()) ? "✓  " + name : "     " + name;
-            actions[i] = new Runnable() {
-                public void run() {
+    private void themeCards() {
+        LinearLayout row = new LinearLayout(this);
+        JSONObject all = store.themes();
+        for (final String name : store.names()) {
+            JSONObject t = all.optJSONObject(name);
+            boolean on = name.equals(store.current());
+            FrameLayout mini = new FrameLayout(this);
+            Wallpaper w = new Wallpaper(this);
+            w.apply(t);
+            mini.addView(w);
+            ImageView icon = new ImageView(this);
+            icon.setImageBitmap(Art.icon(this, t, null, "dibujo:frutilla", dp(34)));
+            mini.addView(icon, new FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER));
+            FrameLayout border = new FrameLayout(this);
+            border.setPadding(dp(3), dp(3), dp(3), dp(3));
+            border.setBackground(Ui.box(this, on ? Ui.BLUE : Ui.GRAY, 10));
+            border.addView(mini);
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.addView(border, new LinearLayout.LayoutParams(dp(92), dp(160)));
+            TextView label = Ui.text(this, (on ? "✓ " : "") + name, 12, on ? Ui.BLUE : Ui.INK, on);
+            label.setGravity(Gravity.CENTER);
+            label.setMaxLines(2);
+            card.addView(label, new LinearLayout.LayoutParams(dp(92), -2));
+            card.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
                     store.select(name);
                     draw();
                 }
-            };
+            });
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
+            p.rightMargin = dp(10);
+            row.addView(card, p);
         }
-        Ui.menu(this, "Cambiar de tema", shown, actions);
+        strip("themes", row);
     }
 
     private void create() {
@@ -464,7 +488,7 @@ public class ThemeActivity extends Activity {
         final Dialog[] d = new Dialog[1];
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
         p.topMargin = dp(12);
-        body.addView(Ui.pill(this, "Crear", Ui.BLUE, 0xFFFFFFFF, new Runnable() {
+        body.addView(Ui.pill(this, "Duplicar", Ui.BLUE, 0xFFFFFFFF, new Runnable() {
             public void run() {
                 String n = name.getText().toString().trim();
                 if (n.isEmpty() || store.names().contains(n)) {
@@ -476,7 +500,7 @@ public class ThemeActivity extends Activity {
                 draw();
             }
         }), p);
-        d[0] = Ui.sheet(this, "Nuevo tema (copia del actual)", body);
+        d[0] = Ui.sheet(this, "Duplicar «" + store.current() + "»", body);
     }
 
     private void remove() {
@@ -513,10 +537,14 @@ public class ThemeActivity extends Activity {
 
     private void receive(Uri uri) {
         try {
+            final String before = store.current();
             String name = Pack.load(this, uri, store);
             store.touch();
             draw();
-            Toast.makeText(this, "Tema agregado: " + name, Toast.LENGTH_SHORT).show();
+            Ui.menu(this, "Se agregó «" + name + "». Tus otros temas siguen guardados.",
+                    new String[]{"Usar el nuevo", "Quedarme con «" + before + "»"}, new Runnable[]{
+                            new Runnable() { public void run() { } },
+                            new Runnable() { public void run() { store.select(before); draw(); } }});
         } catch (IOException | JSONException | RuntimeException e) {
             Toast.makeText(this, "Ese archivo no es un tema de Kiut", Toast.LENGTH_LONG).show();
         }
