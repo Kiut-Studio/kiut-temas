@@ -4,6 +4,9 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.provider.Settings;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -67,6 +70,10 @@ public class ThemeActivity extends Activity {
         page.addView(preview, new LinearLayout.LayoutParams(dp(200), dp(400)));
         ((LinearLayout.LayoutParams) preview.getLayoutParams()).gravity = Gravity.CENTER_HORIZONTAL;
 
+        boolean home = isHome();
+        page.addView(button(home ? "✓ Ya es tu pantalla de inicio (cambiar)" : "🏠 Usar como pantalla de inicio",
+                new Runnable() { public void run() { chooseHome(); } }));
+
         title("Tema: " + store.current());
         buttons(new String[]{"Cambiar", "Nuevo", "Borrar"}, new Runnable[]{new Runnable() { public void run() { choose(); } }, new Runnable() { public void run() { create(); } }, new Runnable() { public void run() { remove(); } }});
 
@@ -112,6 +119,25 @@ public class ThemeActivity extends Activity {
         page.addView(help);
         page.addView(button("Listo", new Runnable() { public void run() { finish(); } }));
         scroll.post(new Runnable() { public void run() { scroll.scrollTo(0, y); } });
+    }
+
+    private boolean isHome() {
+        ResolveInfo r = getPackageManager().resolveActivity(
+                new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY);
+        return r != null && r.activityInfo.packageName.equals(getPackageName());
+    }
+
+    private void chooseHome() {
+        try {
+            startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, "Buscalo en Ajustes > Apps predeterminadas", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override protected void onRestart() {
+        super.onRestart();
+        draw();
     }
 
     private static String mark(String s, boolean on) { return on ? "✓ " + s : s; }

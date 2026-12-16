@@ -1,6 +1,7 @@
 package com.kiutstudio.temas;
 
 import android.app.Activity;
+import android.app.ActivityOptions;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
@@ -17,6 +18,9 @@ import android.text.Editable;
 import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.animation.DecelerateInterpolator;
+import android.view.animation.LinearInterpolator;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
@@ -51,7 +55,7 @@ public class MainActivity extends Activity implements Swipe.Listener {
     private Drawer adapter;
     private EditText search;
     private int page, pages = 1;
-    private String picking;
+    private String picking, shown;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -68,17 +72,17 @@ public class MainActivity extends Activity implements Swipe.Listener {
         super.onResume();
         loadApps();
         firstRun();
-        build();
+        if (!signature().equals(shown)) build();
     }
 
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         page = 0;
-        closeDrawer();
+        closeDrawer(false);
         if (grid != null) fillGrid();
     }
 
-    @Override public void onBackPressed() { closeDrawer(); }
+    @Override public void onBackPressed() { closeDrawer(true); }
 
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
@@ -120,7 +124,10 @@ public class MainActivity extends Activity implements Swipe.Listener {
         store.save("home", home);
     }
 
+    private String signature() { return store.signature() + apps.keySet(); }
+
     private void build() {
+        shown = signature();
         theme = store.theme();
         icons.clear();
         int text = theme.optInt("textColor", 0xFF50302D), base = theme.optInt("color", 0xFFFFF4EE);
@@ -235,20 +242,33 @@ public class MainActivity extends Activity implements Swipe.Listener {
             box.addView(t, new LinearLayout.LayoutParams(-1, -2));
         }
         box.setContentDescription(label(apps.get(key)));
-        box.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { launch(key); } });
+        box.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { launch(key, v); } });
         box.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) {
             appMenu(key, inDock);
             return true;
         } });
+        box.setOnTouchListener(PRESS);
         return box;
     }
 
-    private void launch(String key) {
-        closeDrawer();
+    /** El ícono se achica un poquito al tocarlo y vuelve. */
+    private static final View.OnTouchListener PRESS = new View.OnTouchListener() {
+        public boolean onTouch(View v, MotionEvent e) {
+            int a = e.getActionMasked();
+            if (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
+                float k = a == MotionEvent.ACTION_DOWN ? .88f : 1f;
+                v.animate().scaleX(k).scaleY(k).setDuration(110).start();
+            }
+            return false;
+        }
+    };
+
+    private void launch(String key, View from) {
         try {
             startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
                     .setComponent(ComponentName.unflattenFromString(key))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED),
+                    ActivityOptions.makeScaleUpAnimation(from, 0, 0, from.getWidth(), from.getHeight()).toBundle());
         } catch (ActivityNotFoundException | SecurityException e) {
             toast("No se pudo abrir");
         }
@@ -382,7 +402,7 @@ public class MainActivity extends Activity implements Swipe.Listener {
         close.setGravity(Gravity.CENTER);
         close.setTextColor(text);
         close.setPadding(0, dp(12), 0, dp(12));
-        close.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { closeDrawer(); } });
+        close.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { closeDrawer(true); } });
         drawer.addView(close, new LinearLayout.LayoutParams(-1, -2));
         search.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
@@ -419,18 +439,50 @@ public class MainActivity extends Activity implements Swipe.Listener {
         }
     }
 
-    private void closeDrawer() {
-        if (drawer == null) return;
-        drawer.setVisibility(View.GONE);
+    private void closeDrawer(boolean smooth) {
+        if (drawer == null || drawer.getVisibility() != View.VISIBLE) return;
         search.setText("");
+        drawer.animate().cancel();
+        if (!smooth) {
+            drawer.setVisibility(View.GONE);
+            return;
+        }
+        drawer.animate().translationY(drawer.getHeight() / 4f).alpha(0).setDuration(180)
+                .withEndAction(new Runnable() { public void run() { drawer.setVisibility(View.GONE); } }).start();
     }
 
-    @Override public void side(int step) {
-        page += step;
-        fillGrid();
+    @Override public void drag(float dx) {
+        boolean edge = (dx > 0 && page == 0) || (dx < 0 && page == pages - 1);
+        grid.animate().cancel();
+        grid.setTranslationX(edge ? dx * .25f : dx);
     }
 
-    @Override public void up() { drawer.setVisibility(View.VISIBLE); }
+    @Override public void release(final int step) {
+        grid.animate().cancel();
+        if (step == 0 || page + step < 0 || page + step >= pages) {
+            grid.animate().translationX(0).setDuration(200).setInterpolator(new DecelerateInterpolator()).start();
+            return;
+        }
+        grid.animate().translationX(-step * grid.getWidth()).setDuration(110).setInterpolator(new LinearInterpolator())
+                .withEndAction(new Runnable() {
+                    public void run() {
+                        page += step;
+                        fillGrid();
+                        grid.setTranslationX(step * grid.getWidth());
+                        grid.animate().translationX(0).setDuration(220)
+                                .setInterpolator(new DecelerateInterpolator(1.6f)).start();
+                    }
+                }).start();
+    }
+
+    @Override public void up() {
+        drawer.animate().cancel();
+        drawer.setVisibility(View.VISIBLE);
+        drawer.setTranslationY(getResources().getDisplayMetrics().heightPixels / 4f);
+        drawer.setAlpha(0);
+        drawer.animate().translationY(0).alpha(1).setDuration(240)
+                .setInterpolator(new DecelerateInterpolator(1.6f)).withEndAction(null).start();
+    }
 
     @Override public void hold() {
         String[] items = {"🎨 Mis temas", "🏠 Elegir app de inicio", "📱 Todas las apps"};
@@ -442,7 +494,7 @@ public class MainActivity extends Activity implements Swipe.Listener {
     }
 
     private void openThemes() {
-        closeDrawer();
+        closeDrawer(false);
         startActivity(new Intent(this, ThemeActivity.class));
     }
 

@@ -86,6 +86,8 @@ final class Store {
         p.edit().putString("themes", all.toString()).putString("current", all.keys().next()).apply();
     }
 
+    String signature() { return new java.util.TreeMap<>(p.getAll()).toString(); }
+
     boolean has(String key) { return p.contains(key); }
 
     List<String> list(String key) {

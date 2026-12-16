@@ -9,7 +9,8 @@ import android.widget.LinearLayout;
 /** Contenedor del inicio: deslizar a los lados o hacia arriba, y mantener apretado en un hueco. */
 final class Swipe extends LinearLayout {
     interface Listener {
-        void side(int step);
+        void drag(float dx);
+        void release(int step);
         void up();
         void hold();
     }
@@ -42,10 +43,20 @@ final class Swipe extends LinearLayout {
         if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
             x = e.getX();
             y = e.getY();
+            return true;
+        }
+        float dx = e.getX() - x, dy = e.getY() - y;
+        boolean sideways = Math.abs(dx) > Math.abs(dy);
+        if (e.getActionMasked() == MotionEvent.ACTION_MOVE) {
+            if (sideways && Math.abs(dx) > slop) listener.drag(dx);
         } else if (e.getActionMasked() == MotionEvent.ACTION_UP) {
-            float dx = e.getX() - x, dy = e.getY() - y;
-            if (Math.abs(dx) > slop * 2 && Math.abs(dx) > Math.abs(dy)) listener.side(dx < 0 ? 1 : -1);
-            else if (-dy > slop * 2) listener.up();
+            // Pasa de página con un tirón corto y rápido o arrastrando un cuarto de pantalla.
+            boolean quick = e.getEventTime() - e.getDownTime() < 280 && Math.abs(dx) > slop * 2;
+            boolean turn = sideways && (quick || Math.abs(dx) > getWidth() / 4f);
+            listener.release(turn ? (dx < 0 ? 1 : -1) : 0);
+            if (!sideways && -dy > slop * 2) listener.up();
+        } else if (e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+            listener.release(0);
         }
         return true;
     }
