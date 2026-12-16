@@ -44,6 +44,9 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /** Pantalla de inicio: reloj, páginas de apps, dock y cajón. */
 public class MainActivity extends Activity implements Swipe.Listener {
@@ -52,7 +55,11 @@ public class MainActivity extends Activity implements Swipe.Listener {
     private Store store;
     private JSONObject theme;
     private final Map<String, ResolveInfo> apps = new LinkedHashMap<>();
-    private final Map<String, Bitmap> icons = new HashMap<>();
+    private Map<String, Bitmap> icons = new ConcurrentHashMap<>();
+    private final Map<String, String> labels = new HashMap<>();
+    private final ExecutorService painter = Executors.newSingleThreadExecutor();
+    private String iconStyle = "";
+    private int gridHeight;
     private Wallpaper wallpaper;
     private LinearLayout dock;
     private Swipe home, drawer;
@@ -107,13 +114,19 @@ public class MainActivity extends Activity implements Swipe.Listener {
         final Collator order = Collator.getInstance();
         Collections.sort(found, new java.util.Comparator<ResolveInfo>() { public int compare(ResolveInfo a, ResolveInfo b) { return order.compare(label(a), label(b)); } });
         apps.clear();
+        labels.clear();
         for (ResolveInfo r : found) {
             if (r.activityInfo.packageName.equals(getPackageName())) continue;
             apps.put(new ComponentName(r.activityInfo.packageName, r.activityInfo.name).flattenToString(), r);
         }
     }
 
-    private String label(ResolveInfo r) { return r.loadLabel(getPackageManager()).toString(); }
+    private String label(ResolveInfo r) {
+        String id = r.activityInfo.packageName + "/" + r.activityInfo.name;
+        String name = labels.get(id);
+        if (name == null) labels.put(id, name = r.loadLabel(getPackageManager()).toString());
+        return name;
+    }
 
     /** La primera vez: teléfono, mensajes, navegador y cámara al dock; el resto al inicio. */
     private void firstRun() {
@@ -144,7 +157,11 @@ public class MainActivity extends Activity implements Swipe.Listener {
     private void build() {
         shown = signature();
         theme = store.theme();
-        icons.clear();
+        String style0 = theme.toString() + store.number("rev", 0);
+        if (!style0.equals(iconStyle)) {
+            iconStyle = style0;
+            icons = new ConcurrentHashMap<>();
+        }
         int text = theme.optInt("textColor", 0xFF50302D), base = theme.optInt("color", 0xFFFFF4EE);
         getWindow().setStatusBarColor(base);
         getWindow().setNavigationBarColor(base);
@@ -192,7 +209,8 @@ public class MainActivity extends Activity implements Swipe.Listener {
         setContentView(root);
 
         for (String key : installed("dock")) dock.addView(cell(key, false, true), weight());
-        preload(new ArrayList<>(apps.keySet()), 0);
+        fillGrid(); // si ya se conoce el alto, no queda ni un cuadro vacío
+        for (String key : apps.keySet()) paint(key, null); // deja listo el cajón
         grid.addOnLayoutChangeListener(new View.OnLayoutChangeListener() { public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
             if (b - t != ob - ot) v.post(new Runnable() { public void run() { fillGrid(); } });
         } });
@@ -247,9 +265,11 @@ public class MainActivity extends Activity implements Swipe.Listener {
     }
 
     private void fillGrid() {
-        if (grid == null || grid.getHeight() == 0) return;
+        if (grid == null) return;
+        if (grid.getHeight() > 0) gridHeight = grid.getHeight();
+        if (gridHeight == 0) return;
         List<String> keys = installed("home");
-        rows = Math.max(1, grid.getHeight() / dp(96));
+        rows = Math.max(1, gridHeight / dp(96));
         int size = rows * COLUMNS;
         pages = Math.max(1, (keys.size() + size - 1) / size);
         page = Math.max(0, Math.min(page, pages - 1));
@@ -286,28 +306,36 @@ public class MainActivity extends Activity implements Swipe.Listener {
         dots.setText(b + " ︿");
     }
 
-    /** Arma los íconos de a uno para que el cajón no tironee la primera vez. */
-    private void preload(final List<String> keys, final int i) {
-        final String built = shown;
-        if (i >= keys.size()) return;
-        grid.post(new Runnable() {
-            public void run() {
-                if (!built.equals(shown) || !apps.containsKey(keys.get(i))) return;
-                icon(keys.get(i));
-                preload(keys, i + 1);
-            }
-        });
-    }
-
     private Bitmap icon(String key) {
         Bitmap b = icons.get(key);
-        if (b == null) {
-            JSONObject custom = theme.optJSONObject("icons");
-            String source = custom == null ? null : custom.optString(key, null);
-            b = Art.icon(this, theme, apps.get(key).loadIcon(getPackageManager()), source, dp(60));
-            icons.put(key, b);
-        }
+        if (b == null) icons.put(key, b = render(theme, apps.get(key), key));
         return b;
+    }
+
+    private Bitmap render(JSONObject look, ResolveInfo app, String key) {
+        JSONObject custom = look.optJSONObject("icons");
+        String source = custom == null ? null : custom.optString(key, null);
+        return Art.icon(this, look, app.loadIcon(getPackageManager()), source, dp(60));
+    }
+
+    /** Dibuja el ícono aparte y lo pone cuando está listo, sin trabar la pantalla. */
+    private void paint(final String key, final ImageView into) {
+        final Map<String, Bitmap> store0 = icons;
+        final JSONObject look = theme;
+        final ResolveInfo app = apps.get(key);
+        Bitmap ready = store0.get(key);
+        if (ready != null) {
+            if (into != null) into.setImageBitmap(ready);
+            return;
+        }
+        painter.execute(new Runnable() {
+            public void run() {
+                Bitmap b = store0.get(key);
+                if (b == null) store0.put(key, b = render(look, app, key));
+                final Bitmap done = b;
+                if (into != null) into.post(new Runnable() { public void run() { into.setImageBitmap(done); } });
+            }
+        });
     }
 
     private View cell(String key, boolean named, boolean inDock) {
@@ -316,7 +344,7 @@ public class MainActivity extends Activity implements Swipe.Listener {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER_HORIZONTAL);
         ImageView image = new ImageView(this);
-        image.setImageBitmap(icon(key));
+        paint(key, image);
         box.addView(image, dp(60), dp(60));
         if (named) {
             TextView t = new TextView(this);

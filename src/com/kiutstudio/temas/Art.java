@@ -36,7 +36,7 @@ final class Art {
         } catch (IOException e) { return null; }
     }
 
-    private static final java.util.Map<String, Bitmap> CACHE = new java.util.HashMap<>();
+    private static final java.util.Map<String, Bitmap> CACHE = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** ref: nombre de un dibujo incluido, o "mio:ruta" para uno subido. Puede devolver null. */
     static Bitmap load(Context c, String ref) {

@@ -55,7 +55,7 @@ final class Extra {
 
     /** Dina (o el personaje del tema): al tocarla salta y dice algo. */
     static View pet(final Context c, JSONObject theme) {
-        Bitmap chosen = Art.load(c, theme.optString("mascot"));
+        Bitmap chosen = Art.load(c, theme.optString("pet", "dina_corre"));
         final Bitmap b = chosen != null ? chosen : Art.load(c, "dina_corre");
         final String[] says = {"¡miau!", "♥", "prrr…", "¿hay torta?", "¡hola!"};
         return new View(c) {

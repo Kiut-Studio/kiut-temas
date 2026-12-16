@@ -120,7 +120,11 @@ final class Store {
         p.edit().putString("themes", all.toString()).putString("current", all.keys().next()).apply();
     }
 
-    String signature() { return new java.util.TreeMap<>(p.getAll()).toString(); }
+    String signature() {
+        java.util.TreeMap<String, Object> all = new java.util.TreeMap<String, Object>(p.getAll());
+        all.remove("checked");
+        return all.toString();
+    }
 
     /** Para que el inicio se rearme cuando cambian los dibujos subidos. */
     void touch() { p.edit().putInt("rev", p.getInt("rev", 0) + 1).apply(); }

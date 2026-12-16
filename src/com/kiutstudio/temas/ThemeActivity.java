@@ -203,6 +203,10 @@ public class ThemeActivity extends Activity {
                     new Runnable() { public void run() { countName(); } },
                     new Runnable() { public void run() { countDate(); } }});
         }
+        if (pet) {
+            label("Elegir mascota");
+            picker("pet", store.theme());
+        }
         if (photo) {
             label("En el marco");
             buttons(new String[]{"Foto de la galería", "Un dibujo"}, new Runnable[]{
@@ -320,12 +324,13 @@ public class ThemeActivity extends Activity {
     }
 
     private void picker(final String key, JSONObject t) {
-        String chosen = t.optString(key);
+        boolean isPet = key.equals("pet"); // la mascota siempre tiene un dibujo
+        String chosen = t.optString(key, isPet ? "dina_corre" : "");
         LinearLayout row = new LinearLayout(this);
         TextView none = Ui.pill(this, "Ninguno", chosen.isEmpty() ? Ui.BLUE : Ui.GRAY,
                 chosen.isEmpty() ? 0xFFFFFFFF : Ui.INK, new Runnable() { public void run() { set(key, ""); } });
         none.setTextSize(13);
-        row.addView(none, tile());
+        if (!isPet) row.addView(none, tile());
         for (final String ref : Art.all(this)) {
             ImageView v = thumb(ref, ref.equals(chosen));
             v.setOnClickListener(new View.OnClickListener() { public void onClick(View x) { set(key, ref); } });
