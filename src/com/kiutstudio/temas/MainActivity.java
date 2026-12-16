@@ -6,6 +6,7 @@ import android.app.ActivityOptions;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
@@ -20,6 +21,7 @@ import android.provider.Settings;
 import android.text.Editable;
 import android.text.TextUtils;
 import android.text.TextWatcher;
+import android.view.DragEvent;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.animation.PathInterpolator;
@@ -293,6 +295,7 @@ public class MainActivity extends Activity implements Swipe.Listener {
         box.setContentDescription(label(apps.get(key)));
         box.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { launch(key, v); } });
         box.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) {
+            if (grab(v, key, inDock)) return true;
             appMenu(key, inDock);
             return true;
         } });
@@ -404,6 +407,7 @@ public class MainActivity extends Activity implements Swipe.Listener {
         box.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { openFolder(id); } });
         box.setOnLongClickListener(new View.OnLongClickListener() {
             public boolean onLongClick(View v) {
+                if (grab(v, id, inDock)) return true;
                 folderMenu(id, inDock);
                 return true;
             }
@@ -607,6 +611,158 @@ public class MainActivity extends Activity implements Swipe.Listener {
             body.addView(box, new LinearLayout.LayoutParams(-1, -2));
         }
         d[0] = Ui.sheet(this, "Apps de «" + store.folderName(id) + "»", body);
+    }
+
+    /** Lo que se está arrastrando. */
+    private static final class Drag {
+        View view;
+        String key;
+        boolean fromDock, moved, started;
+        float x, y;
+        int edge;
+    }
+
+    private boolean grab(View v, String key, boolean inDock) {
+        if (drawer.getVisibility() == View.VISIBLE) return false;
+        Drag d = new Drag();
+        d.view = v;
+        d.key = key;
+        d.fromDock = inDock;
+        if (!v.startDrag(null, new View.DragShadowBuilder(v), null, 0)) return false;
+        held = d;
+        v.setAlpha(.25f);
+        return true;
+    }
+
+    /** Arrastrando contra un borde se pasa de página. */
+    private final Runnable turn = new Runnable() {
+        public void run() {
+            if (held == null || held.edge == 0) return;
+            int next = Math.max(0, Math.min(pages - 1, page + held.edge));
+            if (next != page) {
+                page = next;
+                if (sliding != null) sliding.cancel();
+                sliding = glide(position, page, 0, new ValueAnimator.AnimatorUpdateListener() {
+                    public void onAnimationUpdate(ValueAnimator a) { show((Float) a.getAnimatedValue()); }
+                });
+            }
+            grid.postDelayed(this, 750);
+        }
+    };
+
+    private final View.OnDragListener dragging = new View.OnDragListener() {
+        public boolean onDrag(View root, DragEvent e) {
+            final Drag d = held;
+            if (d == null) return false;
+            int action = e.getAction();
+            if (action == DragEvent.ACTION_DRAG_LOCATION) {
+                if (!d.started) {
+                    d.started = true;
+                    d.x = e.getX();
+                    d.y = e.getY();
+                } else if (Math.hypot(e.getX() - d.x, e.getY() - d.y) > dp(16)) d.moved = true;
+                int edge = e.getX() < dp(30) ? -1 : e.getX() > root.getWidth() - dp(30) ? 1 : 0;
+                if (!d.moved) edge = 0;
+                if (edge != d.edge) {
+                    d.edge = edge;
+                    grid.removeCallbacks(turn);
+                    if (edge != 0) grid.postDelayed(turn, 550);
+                }
+            } else if (action == DragEvent.ACTION_DROP && d.moved) {
+                drop(d, e.getX(), e.getY());
+            } else if (action == DragEvent.ACTION_DRAG_ENDED) {
+                grid.removeCallbacks(turn);
+                held = null;
+                d.view.setAlpha(1);
+                // Soltar sin haber movido es lo mismo que mantener apretado: abre el menú.
+                if (!d.moved) {
+                    if (d.key.startsWith("folder:")) folderMenu(d.key, d.fromDock);
+                    else appMenu(d.key, d.fromDock);
+                }
+            }
+            return true;
+        }
+    };
+
+    private void drop(Drag d, float x, float y) {
+        final List<String> home = installed("home"), bottom = installed("dock");
+        boolean toDock = y >= dock.getTop();
+        List<String> from = d.fromDock ? bottom : home, to = toDock ? bottom : home;
+        float column;
+        int index;
+        if (toDock) {
+            column = x / ((float) dock.getWidth() / Math.max(1, to.size()));
+            index = (int) column;
+        } else {
+            column = x / (grid.getWidth() / (float) COLUMNS);
+            int row = (int) Math.max(0, Math.min(rows - 1, (y - grid.getTop()) / (grid.getHeight() / (float) rows)));
+            index = page * rows * COLUMNS + row * COLUMNS + Math.min(COLUMNS - 1, (int) column);
+        }
+        float inside = column - (int) column;
+        String target = index < to.size() ? to.get(index) : null;
+        if (d.key.equals(target)) return;
+        // En el medio de otro ícono: se juntan en una carpeta.
+        if (target != null && !d.key.startsWith("folder:") && inside > .25f && inside < .75f) {
+            List<String> in = new ArrayList<>();
+            String id = target;
+            if (target.startsWith("folder:")) {
+                in = store.folderApps(id);
+            } else {
+                id = "folder:" + System.currentTimeMillis();
+                to.set(index, id);
+                in.add(target);
+            }
+            if (!in.contains(d.key)) in.add(d.key);
+            from.remove(d.key);
+            store.saveFolder(id, target.startsWith("folder:") ? store.folderName(id) : "Carpeta", in);
+        } else {
+            if (toDock && !d.fromDock && bottom.size() >= DOCK) {
+                toast("El dock está lleno");
+                return;
+            }
+            int at = Math.min(to.size(), index + (inside > .5f ? 1 : 0));
+            int old = from.indexOf(d.key);
+            if (from == to && old >= 0 && old < at) at--;
+            from.remove(d.key);
+            to.add(Math.max(0, Math.min(to.size(), at)), d.key);
+        }
+        store.save("home", home);
+        store.save("dock", bottom);
+        // Después del arrastre: rearmar ahora cortaría el aviso de que terminó.
+        grid.post(new Runnable() { public void run() { build(); } });
+    }
+
+    private boolean isGame(ResolveInfo r) {
+        ApplicationInfo info = r.activityInfo.applicationInfo;
+        if ((info.flags & (1 << 25)) != 0) return true; // FLAG_IS_GAME
+        try {
+            return ApplicationInfo.class.getField("category").getInt(info) == 0; // CATEGORY_GAME
+        } catch (NoSuchFieldException | IllegalAccessException e) { return false; }
+    }
+
+    /** Arma la carpeta Juegos y le suma los que se instalen después. Cada juego se mira una sola vez. */
+    private void sortGames() {
+        final String id = "folder:juegos";
+        List<String> seen = store.list("seenGames"), fresh = new ArrayList<>();
+        for (Map.Entry<String, ResolveInfo> e : apps.entrySet())
+            if (!seen.contains(e.getKey()) && isGame(e.getValue())) fresh.add(e.getKey());
+        if (fresh.isEmpty()) return;
+        boolean first = seen.isEmpty(), exists = !store.folderName(id).isEmpty();
+        seen.addAll(fresh);
+        store.save("seenGames", seen);
+        if (!first && !exists) return; // la deshizo: no insistir
+        // Los que ya están en una carpeta del usuario se quedan donde están.
+        java.util.Iterator<String> folders = store.folders().keys();
+        while (folders.hasNext()) fresh.removeAll(store.folderApps("folder:" + folders.next()));
+        if (fresh.isEmpty()) return;
+        List<String> in = store.folderApps(id), home = store.list("home"), bottom = store.list("dock");
+        in.addAll(fresh);
+        home.removeAll(fresh);
+        bottom.removeAll(fresh);
+        if (!home.contains(id) && !bottom.contains(id)) home.add(0, id);
+        store.saveFolder(id, exists ? store.folderName(id) : "Juegos", in);
+        store.save("home", home);
+        store.save("dock", bottom);
     }
 
     private void move(String list, List<String> keys, int from, int to) {
