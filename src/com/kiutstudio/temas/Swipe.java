@@ -3,60 +3,84 @@ package com.kiutstudio.temas;
 import android.content.Context;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
+import android.view.VelocityTracker;
 import android.view.ViewConfiguration;
 import android.widget.LinearLayout;
 
-/** Contenedor del inicio: deslizar a los lados o hacia arriba, y mantener apretado en un hueco. */
+/** Contenedor que sigue el dedo: avisa cada arrastre y con qué velocidad se soltó. */
 final class Swipe extends LinearLayout {
     interface Listener {
-        void drag(float dx);
-        void release(int step);
-        void up();
+        /** ¿Me quedo con este arrastre? d es negativo hacia la izquierda o hacia arriba. */
+        boolean wants(boolean vertical, float d);
+        void drag(boolean vertical, float d);
+        /** speed en píxeles por segundo, con el mismo signo que d. */
+        void release(boolean vertical, float d, float speed);
         void hold();
     }
 
     private final Listener listener;
     private final GestureDetector holds;
     private final int slop;
+    private VelocityTracker speed;
     private float x, y;
+    private boolean dragging, vertical;
 
     Swipe(Context c, Listener l) {
         super(c);
         listener = l;
-        slop = ViewConfiguration.get(c).getScaledTouchSlop() * 2;
+        slop = ViewConfiguration.get(c).getScaledTouchSlop();
         holds = new GestureDetector(c, new GestureDetector.SimpleOnGestureListener() {
             @Override public void onLongPress(MotionEvent e) { listener.hold(); }
         });
     }
 
-    @Override public boolean onInterceptTouchEvent(MotionEvent e) {
+    /** Se mide en coordenadas de pantalla porque el contenedor puede estar moviéndose. */
+    private void track(MotionEvent e) {
         if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
-            x = e.getX();
-            y = e.getY();
+            x = e.getRawX();
+            y = e.getRawY();
+            dragging = false;
+            if (speed == null) speed = VelocityTracker.obtain();
+            speed.clear();
         }
-        return e.getActionMasked() == MotionEvent.ACTION_MOVE
-                && (Math.abs(e.getX() - x) > slop || y - e.getY() > slop);
+        if (speed == null) return;
+        MotionEvent raw = MotionEvent.obtain(e);
+        raw.setLocation(e.getRawX(), e.getRawY());
+        speed.addMovement(raw);
+        raw.recycle();
+    }
+
+    private void start(MotionEvent e) {
+        float dx = e.getRawX() - x, dy = e.getRawY() - y;
+        if (Math.max(Math.abs(dx), Math.abs(dy)) <= slop) return;
+        boolean v = Math.abs(dy) > Math.abs(dx);
+        if (!listener.wants(v, v ? dy : dx)) return;
+        dragging = true;
+        vertical = v;
+        // El arrastre arranca desde acá, sin salto.
+        x = e.getRawX();
+        y = e.getRawY();
+    }
+
+    @Override public boolean onInterceptTouchEvent(MotionEvent e) {
+        track(e);
+        if (e.getActionMasked() == MotionEvent.ACTION_MOVE && !dragging) start(e);
+        return dragging && e.getActionMasked() == MotionEvent.ACTION_MOVE;
     }
 
     @Override public boolean onTouchEvent(MotionEvent e) {
-        holds.onTouchEvent(e);
-        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
-            x = e.getX();
-            y = e.getY();
-            return true;
-        }
-        float dx = e.getX() - x, dy = e.getY() - y;
-        boolean sideways = Math.abs(dx) > Math.abs(dy);
-        if (e.getActionMasked() == MotionEvent.ACTION_MOVE) {
-            if (sideways && Math.abs(dx) > slop) listener.drag(dx);
-        } else if (e.getActionMasked() == MotionEvent.ACTION_UP) {
-            // Pasa de página con un tirón corto y rápido o arrastrando un cuarto de pantalla.
-            boolean quick = e.getEventTime() - e.getDownTime() < 280 && Math.abs(dx) > slop * 2;
-            boolean turn = sideways && (quick || Math.abs(dx) > getWidth() / 4f);
-            listener.release(turn ? (dx < 0 ? 1 : -1) : 0);
-            if (!sideways && -dy > slop * 2) listener.up();
-        } else if (e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
-            listener.release(0);
+        int a = e.getActionMasked();
+        if (a != MotionEvent.ACTION_DOWN) track(e);
+        if (!dragging) holds.onTouchEvent(e);
+        if (a == MotionEvent.ACTION_MOVE) {
+            if (!dragging) start(e);
+            if (dragging) listener.drag(vertical, vertical ? e.getRawY() - y : e.getRawX() - x);
+        } else if ((a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) && dragging) {
+            dragging = false;
+            speed.computeCurrentVelocity(1000);
+            float d = vertical ? e.getRawY() - y : e.getRawX() - x;
+            float v = vertical ? speed.getYVelocity() : speed.getXVelocity();
+            listener.release(vertical, d, a == MotionEvent.ACTION_UP ? v : 0);
         }
         return true;
     }

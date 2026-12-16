@@ -1,5 +1,6 @@
 package com.kiutstudio.temas;
 
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.ActivityOptions;
 import android.app.AlertDialog;
@@ -19,8 +20,7 @@ import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.MotionEvent;
-import android.view.animation.DecelerateInterpolator;
-import android.view.animation.LinearInterpolator;
+import android.view.animation.PathInterpolator;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
@@ -50,7 +50,12 @@ public class MainActivity extends Activity implements Swipe.Listener {
     private final Map<String, ResolveInfo> apps = new LinkedHashMap<>();
     private final Map<String, Bitmap> icons = new HashMap<>();
     private Wallpaper wallpaper;
-    private LinearLayout grid, dock, drawer;
+    private LinearLayout dock;
+    private Swipe home, drawer;
+    private FrameLayout grid;
+    private GridView all;
+    private ValueAnimator sliding, opening;
+    private float position, open;
     private TextView dots;
     private Drawer adapter;
     private EditText search;
@@ -79,7 +84,7 @@ public class MainActivity extends Activity implements Swipe.Listener {
         super.onNewIntent(i);
         page = 0;
         closeDrawer(false);
-        if (grid != null) fillGrid();
+        if (grid != null) show(0);
     }
 
     @Override public void onBackPressed() { closeDrawer(true); }
@@ -142,13 +147,13 @@ public class MainActivity extends Activity implements Swipe.Listener {
         wallpaper.apply(theme);
         root.addView(wallpaper);
 
-        Swipe home = new Swipe(this, this);
+        home = new Swipe(this, this);
         home.setOrientation(LinearLayout.VERTICAL);
         home.addView(clock("H:mm", "h:mm", 64, text), new LinearLayout.LayoutParams(-1, -2));
         home.addView(clock("EEEE d 'de' MMMM", "EEEE d 'de' MMMM", 16, text));
         ((LinearLayout.LayoutParams) home.getChildAt(0).getLayoutParams()).topMargin = dp(36);
-        grid = new LinearLayout(this);
-        grid.setOrientation(LinearLayout.VERTICAL);
+        grid = new FrameLayout(this);
+        open = 0;
         LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(-1, 0, 1);
         gp.topMargin = dp(16);
         home.addView(grid, gp);
@@ -168,6 +173,7 @@ public class MainActivity extends Activity implements Swipe.Listener {
         setContentView(root);
 
         for (String key : store.list("dock")) if (apps.containsKey(key)) dock.addView(cell(key, false, true), weight());
+        preload(new ArrayList<>(apps.keySet()), 0);
         grid.addOnLayoutChangeListener(new View.OnLayoutChangeListener() { public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
             if (b - t != ob - ot) v.post(new Runnable() { public void run() { fillGrid(); } });
         } });
@@ -199,18 +205,49 @@ public class MainActivity extends Activity implements Swipe.Listener {
         pages = Math.max(1, (keys.size() + size - 1) / size);
         page = Math.max(0, Math.min(page, pages - 1));
         grid.removeAllViews();
-        LinearLayout row = null;
-        for (int i = 0; i < rows * COLUMNS; i++) {
-            if (i % COLUMNS == 0) {
-                row = new LinearLayout(this);
-                grid.addView(row, new LinearLayout.LayoutParams(-1, 0, 1));
+        // Todas las páginas quedan una al lado de la otra, así la siguiente se ve venir.
+        for (int p = 0; p < pages; p++) {
+            LinearLayout sheet = new LinearLayout(this);
+            sheet.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout row = null;
+            for (int i = 0; i < size; i++) {
+                if (i % COLUMNS == 0) {
+                    row = new LinearLayout(this);
+                    sheet.addView(row, new LinearLayout.LayoutParams(-1, 0, 1));
+                }
+                int n = p * size + i;
+                row.addView(n < keys.size() ? cell(keys.get(n), true, false) : new View(this), weight());
             }
-            int n = page * size + i;
-            row.addView(n < keys.size() ? cell(keys.get(n), true, false) : new View(this), weight());
+            grid.addView(sheet, new FrameLayout.LayoutParams(-1, -1));
         }
-        StringBuilder s = new StringBuilder();
-        for (int i = 0; i < pages && pages > 1; i++) s.append(i == page ? "● " : "○ ");
-        dots.setText(s.toString() + " ︿");
+        show(page);
+    }
+
+    /** Mueve las páginas; at puede quedar entre dos mientras se arrastra. */
+    private void show(float at) {
+        position = at;
+        int width = grid.getWidth();
+        for (int i = 0; i < grid.getChildCount(); i++) {
+            View sheet = grid.getChildAt(i);
+            sheet.setTranslationX((i - at) * width);
+            sheet.setVisibility(Math.abs(i - at) < 1 ? View.VISIBLE : View.INVISIBLE);
+        }
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < pages && pages > 1; i++) b.append(i == Math.round(at) ? "● " : "○ ");
+        dots.setText(b + " ︿");
+    }
+
+    /** Arma los íconos de a uno para que el cajón no tironee la primera vez. */
+    private void preload(final List<String> keys, final int i) {
+        final String built = shown;
+        if (i >= keys.size()) return;
+        grid.post(new Runnable() {
+            public void run() {
+                if (!built.equals(shown) || !apps.containsKey(keys.get(i))) return;
+                icon(keys.get(i));
+                preload(keys, i + 1);
+            }
+        });
     }
 
     private Bitmap icon(String key) {
@@ -379,10 +416,18 @@ public class MainActivity extends Activity implements Swipe.Listener {
     }
 
     private View buildDrawer(int text, int base) {
-        drawer = new LinearLayout(this);
+        drawer = new Swipe(this, new Swipe.Listener() {
+            public boolean wants(boolean vertical, float d) {
+                return vertical && d > 0 && !all.canScrollVertically(-1);
+            }
+            public void drag(boolean vertical, float d) { reveal(1 - Math.max(0, d) / travel()); }
+            public void release(boolean vertical, float d, float speed) {
+                settle(!(speed > dp(600) || (d > travel() / 2 && speed > -dp(600))), speed);
+            }
+            public void hold() { }
+        });
         drawer.setOrientation(LinearLayout.VERTICAL);
-        drawer.setBackgroundColor(base);
-        drawer.setClickable(true);
+        drawer.setBackgroundColor((base & 0x00FFFFFF) | 0xF2000000);
         drawer.setVisibility(View.GONE);
         search = new EditText(this);
         search.setHint("Buscar app…");
@@ -391,6 +436,8 @@ public class MainActivity extends Activity implements Swipe.Listener {
         search.setHintTextColor(text & 0x88FFFFFF);
         drawer.addView(search, new LinearLayout.LayoutParams(-1, -2));
         GridView g = new GridView(this);
+        all = g;
+        g.setOverScrollMode(View.OVER_SCROLL_NEVER);
         g.setNumColumns(COLUMNS);
         g.setVerticalSpacing(dp(14));
         g.setPadding(0, dp(8), 0, dp(8));
@@ -442,46 +489,79 @@ public class MainActivity extends Activity implements Swipe.Listener {
     private void closeDrawer(boolean smooth) {
         if (drawer == null || drawer.getVisibility() != View.VISIBLE) return;
         search.setText("");
-        drawer.animate().cancel();
-        if (!smooth) {
-            drawer.setVisibility(View.GONE);
+        if (smooth) settle(false, 0);
+        else {
+            if (opening != null) opening.cancel();
+            reveal(0);
+        }
+    }
+
+    private float travel() { return getResources().getDisplayMetrics().heightPixels * .45f; }
+
+    /** 0 es el inicio y 1 el cajón abierto. */
+    private void reveal(float p) {
+        open = Math.max(0, Math.min(1, p));
+        drawer.setVisibility(open > 0 ? View.VISIBLE : View.GONE);
+        drawer.setAlpha(Math.min(1, open * 1.6f));
+        drawer.setTranslationY((1 - open) * travel());
+        home.setAlpha(1 - open);
+        home.setScaleX(1 - .06f * open);
+        home.setScaleY(1 - .06f * open);
+    }
+
+    private void settle(final boolean show, float speed) {
+        if (opening != null) opening.cancel();
+        opening = glide(open, show ? 1 : 0, Math.abs(speed) / travel(), new ValueAnimator.AnimatorUpdateListener() {
+            public void onAnimationUpdate(ValueAnimator a) { reveal((Float) a.getAnimatedValue()); }
+        });
+    }
+
+    /** Animación que frena suave; si el dedo venía rápido, dura menos. rate en recorridos por segundo. */
+    private ValueAnimator glide(float from, float to, float rate, ValueAnimator.AnimatorUpdateListener step) {
+        ValueAnimator a = ValueAnimator.ofFloat(from, to);
+        long time = 360;
+        if (rate > .5f) time = Math.max(160, Math.min(360, (long) (2600 * Math.abs(to - from) / rate)));
+        a.setDuration(time);
+        a.setInterpolator(new PathInterpolator(.22f, .9f, .28f, 1f));
+        a.addUpdateListener(step);
+        a.start();
+        return a;
+    }
+
+    @Override public boolean wants(boolean vertical, float d) { return !vertical || d < 0; }
+
+    @Override public void drag(boolean vertical, float d) {
+        if (vertical) {
+            if (opening != null) opening.cancel();
+            reveal(-d / travel());
             return;
         }
-        drawer.animate().translationY(drawer.getHeight() / 4f).alpha(0).setDuration(180)
-                .withEndAction(new Runnable() { public void run() { drawer.setVisibility(View.GONE); } }).start();
+        if (sliding != null) sliding.cancel();
+        float at = page - d / grid.getWidth();
+        // En las puntas ofrece resistencia.
+        if (at < 0) at *= .25f;
+        if (at > pages - 1) at = pages - 1 + (at - pages + 1) * .25f;
+        show(at);
     }
 
-    @Override public void drag(float dx) {
-        boolean edge = (dx > 0 && page == 0) || (dx < 0 && page == pages - 1);
-        grid.animate().cancel();
-        grid.setTranslationX(edge ? dx * .25f : dx);
-    }
-
-    @Override public void release(final int step) {
-        grid.animate().cancel();
-        if (step == 0 || page + step < 0 || page + step >= pages) {
-            grid.animate().translationX(0).setDuration(200).setInterpolator(new DecelerateInterpolator()).start();
+    @Override public void release(boolean vertical, float d, float speed) {
+        if (vertical) {
+            settle(speed < -dp(600) || (-d > travel() / 3 && speed < dp(600)), speed);
             return;
         }
-        grid.animate().translationX(-step * grid.getWidth()).setDuration(110).setInterpolator(new LinearInterpolator())
-                .withEndAction(new Runnable() {
-                    public void run() {
-                        page += step;
-                        fillGrid();
-                        grid.setTranslationX(step * grid.getWidth());
-                        grid.animate().translationX(0).setDuration(220)
-                                .setInterpolator(new DecelerateInterpolator(1.6f)).start();
-                    }
-                }).start();
+        int step = 0;
+        if (Math.abs(speed) > dp(400)) step = speed < 0 ? 1 : -1;
+        else if (Math.abs(d) > grid.getWidth() / 2f) step = d < 0 ? 1 : -1;
+        page = Math.max(0, Math.min(pages - 1, page + step));
+        if (sliding != null) sliding.cancel();
+        sliding = glide(position, page, Math.abs(speed) / grid.getWidth(), new ValueAnimator.AnimatorUpdateListener() {
+            public void onAnimationUpdate(ValueAnimator a) { show((Float) a.getAnimatedValue()); }
+        });
     }
 
-    @Override public void up() {
-        drawer.animate().cancel();
-        drawer.setVisibility(View.VISIBLE);
-        drawer.setTranslationY(getResources().getDisplayMetrics().heightPixels / 4f);
-        drawer.setAlpha(0);
-        drawer.animate().translationY(0).alpha(1).setDuration(240)
-                .setInterpolator(new DecelerateInterpolator(1.6f)).withEndAction(null).start();
+    private void up() {
+        reveal(Math.max(open, .01f));
+        settle(true, 0);
     }
 
     @Override public void hold() {
