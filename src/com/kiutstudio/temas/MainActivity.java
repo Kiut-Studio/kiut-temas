@@ -3,7 +3,6 @@ package com.kiutstudio.temas;
 import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.ActivityOptions;
-import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Intent;
@@ -353,8 +352,7 @@ public class MainActivity extends Activity implements Swipe.Listener {
         actions.add(new Runnable() { public void run() { open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg))); } });
         names.add("Desinstalar");
         actions.add(new Runnable() { public void run() { open(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + pkg))); } });
-        new AlertDialog.Builder(this).setTitle(label(apps.get(key)))
-                .setItems(names.toArray(new String[0]), new android.content.DialogInterface.OnClickListener() { public void onClick(android.content.DialogInterface d, int i) { actions.get(i).run(); } }).show();
+        Ui.menu(this, label(apps.get(key)), names.toArray(new String[0]), actions.toArray(new Runnable[0]));
     }
 
     private void move(String list, List<String> keys, int from, int to) {
@@ -382,6 +380,9 @@ public class MainActivity extends Activity implements Swipe.Listener {
         g.setNumColumns(4);
         g.setPadding(dp(12), dp(12), dp(12), dp(12));
         g.setVerticalSpacing(dp(8));
+        LinearLayout holder = new LinearLayout(this);
+        holder.addView(g, new LinearLayout.LayoutParams(-1,
+                dp(64) * ((Art.DRAWINGS.length + 3) / 4) + dp(8) * ((Art.DRAWINGS.length + 3) / 4) + dp(24)));
         g.setAdapter(new BaseAdapter() {
             public int getCount() { return Art.DRAWINGS.length; }
             public Object getItem(int i) { return Art.DRAWINGS[i]; }
@@ -393,7 +394,7 @@ public class MainActivity extends Activity implements Swipe.Listener {
                 return v;
             }
         });
-        AlertDialog d = new AlertDialog.Builder(this).setTitle("Dibujos de Sofi").setView(g).show();
+        final android.app.Dialog d = Ui.sheet(this, "Dibujos de Sofi", holder);
         g.setOnItemClickListener(new android.widget.AdapterView.OnItemClickListener() { public void onItemClick(android.widget.AdapterView<?> a, View v, int i, long id) {
             d.dismiss();
             setIcon(key, "dibujo:" + Art.DRAWINGS[i]);
@@ -434,7 +435,14 @@ public class MainActivity extends Activity implements Swipe.Listener {
         search.setSingleLine(true);
         search.setTextColor(text);
         search.setHintTextColor(text & 0x88FFFFFF);
-        drawer.addView(search, new LinearLayout.LayoutParams(-1, -2));
+        search.setBackground(Ui.box(this, 0xEEFFFFFF, 24));
+        search.setTextColor(Ui.INK);
+        search.setHintTextColor(Ui.SOFT);
+        search.setTextSize(16);
+        search.setPadding(dp(20), 0, dp(20), 0);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, dp(48));
+        sp.setMargins(dp(16), dp(10), dp(16), dp(8));
+        drawer.addView(search, sp);
         GridView g = new GridView(this);
         all = g;
         g.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -565,12 +573,12 @@ public class MainActivity extends Activity implements Swipe.Listener {
     }
 
     @Override public void hold() {
-        String[] items = {"🎨 Mis temas", "🏠 Elegir app de inicio", "📱 Todas las apps"};
-        new AlertDialog.Builder(this).setTitle("Kiut Temas").setItems(items, new android.content.DialogInterface.OnClickListener() { public void onClick(android.content.DialogInterface d, int i) {
-            if (i == 0) openThemes();
-            else if (i == 1) open(new Intent(Settings.ACTION_HOME_SETTINGS));
-            else up();
-        } }).show();
+        Ui.menu(this, "Kiut Temas",
+                new String[]{"🎨  Mis temas", "🏠  Elegir app de inicio", "📱  Todas las apps"},
+                new Runnable[]{
+                        new Runnable() { public void run() { openThemes(); } },
+                        new Runnable() { public void run() { open(new Intent(Settings.ACTION_HOME_SETTINGS)); } },
+                        new Runnable() { public void run() { up(); } }});
     }
 
     private void openThemes() {

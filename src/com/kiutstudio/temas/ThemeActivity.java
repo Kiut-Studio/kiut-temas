@@ -1,7 +1,7 @@
 package com.kiutstudio.temas;
 
 import android.app.Activity;
-import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -11,7 +11,6 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
@@ -33,12 +32,17 @@ public class ThemeActivity extends Activity {
 
     private Store store;
     private ScrollView scroll;
-    private LinearLayout page;
+    private LinearLayout page, section;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         store = new Store(this);
         scroll = new ScrollView(this);
+        scroll.setBackgroundColor(Ui.PAGE);
+        scroll.setVerticalScrollBarEnabled(false);
+        getWindow().setStatusBarColor(Ui.PAGE);
+        getWindow().setNavigationBarColor(Ui.PAGE);
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | 0x10);
         page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(dp(16), dp(12), dp(16), dp(32));
@@ -52,6 +56,10 @@ public class ThemeActivity extends Activity {
     private void draw() {
         int y = scroll.getScrollY();
         page.removeAllViews();
+        TextView head = Ui.text(this, "Mis temas", 34, Ui.INK, false);
+        head.setPadding(dp(8), dp(36), 0, dp(20));
+        page.addView(head);
+        section = page;
         JSONObject t = store.theme();
 
         FrameLayout preview = new FrameLayout(this);
@@ -71,8 +79,8 @@ public class ThemeActivity extends Activity {
         ((LinearLayout.LayoutParams) preview.getLayoutParams()).gravity = Gravity.CENTER_HORIZONTAL;
 
         boolean home = isHome();
-        page.addView(button(home ? "✓ Ya es tu pantalla de inicio (cambiar)" : "🏠 Usar como pantalla de inicio",
-                new Runnable() { public void run() { chooseHome(); } }));
+        page.addView(Ui.pill(this, home ? "✓ Ya es tu pantalla de inicio (cambiar)" : "🏠 Usar como pantalla de inicio",
+                home ? Ui.CARD : Ui.BLUE, home ? Ui.INK : 0xFFFFFFFF, new Runnable() { public void run() { chooseHome(); } }));
 
         title("Tema: " + store.current());
         buttons(new String[]{"Cambiar", "Nuevo", "Borrar"}, new Runnable[]{new Runnable() { public void run() { choose(); } }, new Runnable() { public void run() { create(); } }, new Runnable() { public void run() { remove(); } }});
@@ -100,7 +108,7 @@ public class ThemeActivity extends Activity {
         title("Dibujo del fondo");
         LinearLayout row = new LinearLayout(this);
         String mascot = t.optString("mascot");
-        Button none = button(mark("Ninguno", mascot.isEmpty()), new Runnable() { public void run() { set("mascot", ""); } });
+        TextView none = Ui.pill(this, mark("Ninguno", mascot.isEmpty()), Ui.GRAY, Ui.INK, new Runnable() { public void run() { set("mascot", ""); } });
         row.addView(none);
         for (String d : Art.DRAWINGS) {
             ImageView v = new ImageView(this);
@@ -112,12 +120,12 @@ public class ThemeActivity extends Activity {
         }
         HorizontalScrollView h = new HorizontalScrollView(this);
         h.addView(row);
-        page.addView(h);
+        section.addView(h);
 
-        TextView help = new TextView(this);
-        help.setText("\nPara cambiar el ícono de una app, mantenela apretada en el inicio.");
+        TextView help = Ui.text(this, "Para cambiar el ícono de una app, mantenela apretada en el inicio.", 13, Ui.SOFT, false);
+        help.setPadding(dp(12), dp(14), dp(12), dp(10));
         page.addView(help);
-        page.addView(button("Listo", new Runnable() { public void run() { finish(); } }));
+        page.addView(Ui.pill(this, "Listo", Ui.BLUE, 0xFFFFFFFF, new Runnable() { public void run() { finish(); } }));
         scroll.post(new Runnable() { public void run() { scroll.scrollTo(0, y); } });
     }
 
@@ -147,27 +155,28 @@ public class ThemeActivity extends Activity {
         draw();
     }
 
+    /** Abre una tarjeta nueva; lo siguiente va adentro. */
     private void title(String s) {
-        TextView t = new TextView(this);
-        t.setText(s);
-        t.setTextSize(18);
-        t.setPadding(0, dp(18), 0, dp(6));
-        page.addView(t);
+        section = Ui.card(this);
+        TextView t = Ui.text(this, s, 14, Ui.SOFT, true);
+        t.setPadding(dp(4), 0, 0, dp(10));
+        section.addView(t);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.topMargin = dp(12);
+        page.addView(section, p);
     }
 
-    private Button button(String text, Runnable action) {
-        Button b = new Button(this);
-        b.setText(text);
-        b.setAllCaps(false);
-        b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { action.run(); } });
-        return b;
-    }
-
+    /** Opciones como botones píldora; la elegida (con ✓) queda pintada. */
     private void buttons(String[] names, Runnable[] actions) {
         LinearLayout row = new LinearLayout(this);
-        for (int i = 0; i < names.length; i++)
-            row.addView(button(names[i], actions[i]), new LinearLayout.LayoutParams(0, -2, 1));
-        page.addView(row);
+        for (int i = 0; i < names.length; i++) {
+            boolean on = names[i].startsWith("✓ ");
+            String name = on ? names[i].substring(2) : names[i];
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, 1);
+            p.setMargins(dp(3), 0, dp(3), dp(6));
+            row.addView(Ui.pill(this, name, on ? Ui.BLUE : Ui.GRAY, on ? 0xFFFFFFFF : Ui.INK, actions[i]), p);
+        }
+        section.addView(row);
     }
 
     private GradientDrawable round(int fill, int stroke) {
@@ -196,31 +205,51 @@ public class ThemeActivity extends Activity {
         }
         HorizontalScrollView h = new HorizontalScrollView(this);
         h.addView(row);
-        page.addView(h);
+        section.addView(h);
     }
 
     private void choose() {
-        String[] names = store.names().toArray(new String[0]);
-        new AlertDialog.Builder(this).setTitle("Mis temas").setItems(names, new android.content.DialogInterface.OnClickListener() { public void onClick(android.content.DialogInterface d, int i) {
-            store.select(names[i]);
-            draw();
-        } }).show();
+        final String[] names = store.names().toArray(new String[0]);
+        String[] shown = new String[names.length];
+        Runnable[] actions = new Runnable[names.length];
+        for (int i = 0; i < names.length; i++) {
+            final String name = names[i];
+            shown[i] = name.equals(store.current()) ? "✓  " + name : "     " + name;
+            actions[i] = new Runnable() {
+                public void run() {
+                    store.select(name);
+                    draw();
+                }
+            };
+        }
+        Ui.menu(this, "Cambiar de tema", shown, actions);
     }
 
     private void create() {
-        EditText name = new EditText(this);
+        final EditText name = new EditText(this);
         name.setHint("Nombre del tema");
         name.setSingleLine(true);
-        new AlertDialog.Builder(this).setTitle("Nuevo tema (copia del actual)").setView(name)
-                .setPositiveButton("Crear", new android.content.DialogInterface.OnClickListener() { public void onClick(android.content.DialogInterface d, int w) {
-                    String n = name.getText().toString().trim();
-                    if (n.isEmpty() || store.names().contains(n)) {
-                        Toast.makeText(ThemeActivity.this, "Elegí un nombre que no exista", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    store.duplicate(n);
-                    draw();
-                } }).setNegativeButton("Cancelar", null).show();
+        name.setBackground(Ui.box(this, Ui.GRAY, 20));
+        name.setPadding(dp(18), dp(14), dp(18), dp(14));
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.addView(name, new LinearLayout.LayoutParams(-1, -2));
+        final Dialog[] d = new Dialog[1];
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.topMargin = dp(12);
+        body.addView(Ui.pill(this, "Crear", Ui.BLUE, 0xFFFFFFFF, new Runnable() {
+            public void run() {
+                String n = name.getText().toString().trim();
+                if (n.isEmpty() || store.names().contains(n)) {
+                    Toast.makeText(ThemeActivity.this, "Elegí un nombre que no exista", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                d[0].dismiss();
+                store.duplicate(n);
+                draw();
+            }
+        }), p);
+        d[0] = Ui.sheet(this, "Nuevo tema (copia del actual)", body);
     }
 
     private void remove() {
@@ -228,11 +257,10 @@ public class ThemeActivity extends Activity {
             Toast.makeText(this, "Es tu único tema", Toast.LENGTH_SHORT).show();
             return;
         }
-        new AlertDialog.Builder(this).setTitle("¿Borrar «" + store.current() + "»?")
-                .setPositiveButton("Borrar", new android.content.DialogInterface.OnClickListener() { public void onClick(android.content.DialogInterface d, int w) {
-                    store.delete();
-                    draw();
-                } }).setNegativeButton("Cancelar", null).show();
+        Ui.menu(this, "¿Borrar «" + store.current() + "»?", new String[]{"Borrar", "Cancelar"},
+                new Runnable[]{
+                        new Runnable() { public void run() { store.delete(); draw(); } },
+                        new Runnable() { public void run() { } }});
     }
 
     private void pickPhoto() {
