@@ -226,9 +226,11 @@ final class Art {
         }
         if (framed) {
             p.setColor(0xFFFFFFFF);
-            cv.drawRoundRect(box, radius, radius, p);
+            // Con borde dibujado el fondo blanco va más adentro, para que no asome por fuera.
+            if (Bordes.has(frame)) cv.drawRoundRect(new RectF(s * .1f, s * .1f, s * .9f, s * .9f), s * .2f, s * .2f, p);
+            else cv.drawRoundRect(box, radius, radius, p);
         }
-        float in = own != null ? s * .2f : framed ? s * .17f : s * .05f;
+        float in = own != null || framed && Bordes.has(frame) ? s * .2f : framed ? s * .17f : s * .05f;
         RectF art = new RectF(in, in, s - in, s - in);
         Bitmap b = null;
         boolean crop = false;
@@ -262,7 +264,7 @@ final class Art {
             original.draw(cv);
             cv.restore();
         }
-        if (framed && Bordes.has(frame)) Bordes.draw(cv, frame, box, radius, s);
+        if (framed && Bordes.has(frame)) Bordes.draw(c, cv, frame, s);
         else if (framed) {
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(s * .045f);
