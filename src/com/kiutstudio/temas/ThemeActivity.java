@@ -115,6 +115,13 @@ public class ThemeActivity extends Activity {
                 new Runnable() { public void run() { pick(PICK_THEME); } }), new LinearLayout.LayoutParams(sp));
         section.addView(share);
 
+        title("Estilo de las formas");
+        String style = Cute.style(t);
+        buttons(new String[]{mark("Clásico", style.isEmpty()), mark("☁ Nubecitas", style.equals("nube"))},
+                new Runnable[]{new Runnable() { public void run() { set("style", ""); } }, new Runnable() { public void run() { set("style", "nube"); } }});
+        buttons(new String[]{mark("🐱 Gatito", style.equals("gato")), mark("🎀 Moños", style.equals("nota"))},
+                new Runnable[]{new Runnable() { public void run() { set("style", "gato"); } }, new Runnable() { public void run() { set("style", "nota"); } }});
+
         title("Fondo");
         String bg = t.optString("bg");
         buttons(new String[]{mark("Nubes", bg.equals("nubes")), mark("Liso", bg.equals("color")), mark("Patrón", bg.equals("patron")), mark("Foto", bg.equals("foto"))},

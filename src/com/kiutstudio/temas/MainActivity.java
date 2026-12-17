@@ -177,6 +177,7 @@ public class MainActivity extends Activity implements Swipe.Listener {
         home = new Swipe(this, this);
         home.setOrientation(LinearLayout.VERTICAL);
         int style = store.number("clockStyle", 0);
+        if (style == 0 && !Cute.style(theme).isEmpty()) style = 2; // los estilos traen su reloj en forma
         if (style == 0) {
             home.addView(clock("H:mm", "h:mm", 64, text), new LinearLayout.LayoutParams(-1, -2));
             home.addView(clock("EEEE d 'de' MMMM", "EEEE d 'de' MMMM", 16, text));
@@ -247,6 +248,7 @@ public class MainActivity extends Activity implements Swipe.Listener {
         c.setFormat24Hour(h24);
         c.setFormat12Hour(h12);
         c.setTextSize(size);
+        c.setTypeface(Ui.font(this, size > 30));
         c.setTextColor(color);
         c.setGravity(Gravity.CENTER);
         c.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
@@ -351,6 +353,7 @@ public class MainActivity extends Activity implements Swipe.Listener {
             t.setText(label(apps.get(key)));
             t.setTextColor(theme.optInt("textColor", 0xFF50302D));
             t.setTextSize(12);
+            t.setTypeface(Ui.font(this, false));
             t.setSingleLine(true);
             t.setEllipsize(TextUtils.TruncateAt.END);
             t.setGravity(Gravity.CENTER);
@@ -462,6 +465,7 @@ public class MainActivity extends Activity implements Swipe.Listener {
             t.setText(store.folderName(id));
             t.setTextColor(theme.optInt("textColor", 0xFF50302D));
             t.setTextSize(12);
+            t.setTypeface(Ui.font(this, false));
             t.setSingleLine(true);
             t.setEllipsize(TextUtils.TruncateAt.END);
             t.setGravity(Gravity.CENTER);

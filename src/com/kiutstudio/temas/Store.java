@@ -25,6 +25,7 @@ final class Store {
         }
         presets();
         scene();
+        cute();
     }
 
     /** Temas que vienen con la app. Se agregan una sola vez: si se borran, no vuelven. */
@@ -39,6 +40,24 @@ final class Store {
             preset(all, "Halloween", "patron", 0xFF2E1F47, 0xFFE89A2C, "dina_calabaza", "calabaza", "", 0xFFFFFFFF, "circulo");
         } catch (JSONException e) { throw new IllegalStateException(e); }
         p.edit().putString("themes", all.toString()).putBoolean("presets2", true).apply();
+    }
+
+    private void cute() {
+        if (p.getBoolean("presets4", false)) return;
+        JSONObject all = themes();
+        try {
+            styled(all, "Nubecitas", "nubecitas", "nube", 0xFFFFD9E6, 0xFFE8658B, 0xFF8A4B63, "redondo");
+            styled(all, "Gatito", "gatito", "gato", 0xFFDFF3E8, 0xFFF0A050, 0xFF5B4636, "circulo");
+            styled(all, "Moños", "monos", "nota", 0xFF3B2D63, 0xFFE4527A, 0xFFFFFFFF, "redondo");
+        } catch (JSONException e) { throw new IllegalStateException(e); }
+        p.edit().putString("themes", all.toString()).putBoolean("presets4", true).apply();
+    }
+
+    private static void styled(JSONObject all, String name, String bg, String style, int color, int frameColor,
+                               int textColor, String frame) throws JSONException {
+        if (all.has(name)) return;
+        preset(all, name, bg, color, frameColor, "", "", "", textColor, frame);
+        all.getJSONObject(name).put("style", style).put("pet", "dina_corre");
     }
 
     private void scene() {

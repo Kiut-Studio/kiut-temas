@@ -59,6 +59,18 @@ public abstract class HomeWidget extends AppWidgetProvider {
             Bitmap face = Art.load(c, theme.optString("mascot"));
             if (face == null) face = Art.load(c, "sofi");
             v.setImageViewBitmap(R.id.face, small(face, 300));
+            String style = Cute.style(theme);
+            float d = c.getResources().getDisplayMetrics().density;
+            Bundle size = m.getAppWidgetOptions(id);
+            int cw = Math.max(250, size.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0));
+            int ch = Math.max(80, size.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0));
+            float shrink = Math.min(1f, 600f / (cw * d));
+            Bitmap back = Bitmap.createBitmap(Math.round(cw * d * shrink), Math.round(ch * d * shrink), Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(back);
+            canvas.scale(shrink, shrink);
+            Cute.card(c, canvas, cw * d, ch * d, style);
+            v.setImageViewBitmap(R.id.back, back);
+            v.setViewPadding(R.id.content, Ui.dp(c, 8), Math.round(Cute.top(c, style, ch * d)) + Ui.dp(c, 4), Ui.dp(c, 8), Ui.dp(c, 4));
             int color = theme.optInt("frameColor", 0xFFC83746);
             v.setTextColor(R.id.time, color == 0xFFFFFFFF ? Ui.INK : color);
             v.setOnClickPendingIntent(R.id.card, open);
@@ -90,6 +102,7 @@ public abstract class HomeWidget extends AppWidgetProvider {
             p.setColor(Ui.INK);
             p.setTextAlign(Paint.Align.CENTER);
             p.setTextSize(Ui.dp(c, 15));
+            p.setTypeface(Ui.font(c, true));
             cv.drawText(says[(pokes - 1) % says.length], w / 2f, Ui.dp(c, 21), p);
         }
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_picture);

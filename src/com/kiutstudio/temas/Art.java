@@ -212,6 +212,18 @@ final class Art {
         Bitmap own = load(c, theme.optString("frameImage"));
         if (own != null) fit(cv, own, new RectF(0, 0, s, s), p);
         boolean framed = own == null && !frame.equals("ninguno");
+        if (framed && theme.optString("style").equals("gato")) { // orejitas
+            p.setColor(theme.optInt("frameColor", 0xFFC83746));
+            for (int side = 0; side < 2; side++) {
+                float x = side == 0 ? pad : s - pad, to = side == 0 ? 1 : -1;
+                Path ear = new Path();
+                ear.moveTo(x, s * .42f);
+                ear.lineTo(x + to * s * .08f, 0);
+                ear.lineTo(x + to * s * .38f, s * .14f);
+                ear.close();
+                cv.drawPath(ear, p);
+            }
+        }
         if (framed) {
             p.setColor(0xFFFFFFFF);
             cv.drawRoundRect(box, radius, radius, p);

@@ -34,13 +34,16 @@ final class Widgets {
     }
 
     static View countdown(Context c, Store store) {
+        JSONObject theme = store.theme();
+        String style = Cute.style(theme);
         String name = store.text("countName", "Navidad");
         int days = daysTo(store.number("countMonth", Calendar.DECEMBER), store.number("countDay", 25));
         LinearLayout card = Ui.card(c);
-        card.setBackground(Ui.box(c, 0xEEFFFFFF, 26));
+        card.setBackground(Cute.background(c, style));
         card.setGravity(Gravity.CENTER);
-        card.setPadding(Ui.dp(c, 8), Ui.dp(c, 6), Ui.dp(c, 8), Ui.dp(c, 6));
-        line(card, Ui.text(c, days == 0 ? "¡Hoy!" : String.valueOf(days), 38, 0xFFC83746, true));
+        int over = style.equals("nube") ? 30 : style.equals("gato") ? 20 : style.equals("nota") ? 14 : 6;
+        card.setPadding(Ui.dp(c, 8), Ui.dp(c, over), Ui.dp(c, 8), Ui.dp(c, 6));
+        line(card, Ui.text(c, days == 0 ? "¡Hoy!" : String.valueOf(days), 38, style.isEmpty() ? 0xFFC83746 : theme.optInt("frameColor", 0xFFC83746), true));
         String below = days == 0 ? "es " + name + " 🎉" : (days == 1 ? "día para " : "días para ") + name;
         TextView t = Ui.text(c, below, 13, Ui.INK, false);
         t.setMaxLines(2);
@@ -62,10 +65,14 @@ final class Widgets {
 
             @Override protected void onDraw(Canvas cv) {
                 float w = getWidth(), h = getHeight(), r = Ui.dp(c, 26);
+                String style = Cute.style(theme);
+                Cute.card(c, cv, w, h, style);
                 RectF box = new RectF(0, 0, w, h);
+                if (!style.isEmpty()) { // la foto va adentro de la forma
+                    box = new RectF(Ui.dp(c, 12), Cute.top(c, style, h) + Ui.dp(c, 10), w - Ui.dp(c, 12), h - Ui.dp(c, 10));
+                    r = Ui.dp(c, 16);
+                }
                 p.setStyle(Paint.Style.FILL);
-                p.setColor(0xEEFFFFFF);
-                cv.drawRoundRect(box, r, r, p);
                 if (b != null && photo) {
                     cv.save();
                     Path clip = new Path();
@@ -73,11 +80,16 @@ final class Widgets {
                     cv.clipPath(clip);
                     float k = Math.max(w / b.getWidth(), h / b.getHeight());
                     float bw = b.getWidth() * k / 2, bh = b.getHeight() * k / 2;
-                    cv.drawBitmap(b, null, new RectF(w / 2 - bw, h / 2 - bh, w / 2 + bw, h / 2 + bh), p);
+                    float x = box.centerX(), y = box.centerY();
+                    k = Math.max(box.width() / b.getWidth(), box.height() / b.getHeight());
+                    bw = b.getWidth() * k / 2;
+                    bh = b.getHeight() * k / 2;
+                    cv.drawBitmap(b, null, new RectF(x - bw, y - bh, x + bw, y + bh), p);
                     cv.restore();
                 } else if (b != null) {
-                    Art.fit(cv, b, new RectF(r / 3, r / 3, w - r / 3, h - r / 3), p);
+                    Art.fit(cv, b, new RectF(box.left + r / 3, box.top + r / 3, box.right - r / 3, box.bottom - r / 3), p);
                 }
+                if (!style.isEmpty()) return;
                 p.setStyle(Paint.Style.STROKE);
                 p.setStrokeWidth(Ui.dp(c, 3));
                 p.setColor(theme.optInt("frameColor", 0xFFC83746));

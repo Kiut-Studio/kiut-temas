@@ -22,6 +22,16 @@ final class Ui {
 
     static int dp(Context c, int v) { return Math.round(v * c.getResources().getDisplayMetrics().density); }
 
+    private static Typeface normal, strong;
+
+    static Typeface font(Context c, boolean bold) {
+        if (normal == null) {
+            normal = Typeface.createFromAsset(c.getApplicationContext().getAssets(), "letra/fredoka.ttf");
+            strong = Typeface.createFromAsset(c.getApplicationContext().getAssets(), "letra/fredoka_bold.ttf");
+        }
+        return bold ? strong : normal;
+    }
+
     static GradientDrawable box(Context c, int color, int radius) {
         GradientDrawable g = new GradientDrawable();
         g.setColor(color);
@@ -38,7 +48,7 @@ final class Ui {
         t.setText(s);
         t.setTextSize(size);
         t.setTextColor(color);
-        if (bold) t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        t.setTypeface(font(c, bold));
         return t;
     }
 

@@ -22,8 +22,12 @@ final class Extra {
 
             @Override protected void onDraw(Canvas cv) {
                 float w = getWidth(), h = getHeight(), pad = Ui.dp(c, 8);
-                p.setColor(0xEEFFFFFF);
-                cv.drawRoundRect(new RectF(0, 0, w, h), Ui.dp(c, 26), Ui.dp(c, 26), p);
+                String style = Cute.style(theme);
+                Cute.card(c, cv, w, h, style);
+                float over = Cute.top(c, style, h);
+                cv.save();
+                cv.translate(0, over);
+                h -= over;
                 Calendar day = Calendar.getInstance();
                 int today = day.get(Calendar.DAY_OF_MONTH), days = day.getActualMaximum(Calendar.DAY_OF_MONTH);
                 String month = day.getDisplayName(Calendar.MONTH, Calendar.LONG, new Locale("es"));
@@ -32,13 +36,13 @@ final class Extra {
                 float cell = (w - pad * 2) / 7, row = (h - pad * 2) / 8;
                 p.setTextAlign(Paint.Align.CENTER);
                 p.setTextSize(Math.min(row, cell) * .82f);
-                p.setTypeface(Typeface.DEFAULT_BOLD);
+                p.setTypeface(Ui.font(c, true));
                 p.setColor(theme.optInt("frameColor", 0xFFC83746));
                 cv.drawText(month, w / 2, pad + row * .8f, p);
                 p.setColor(Ui.SOFT);
                 for (int i = 0; i < 7; i++)
                     cv.drawText("LMMJVSD".substring(i, i + 1), pad + cell * (i + .5f), pad + row * 1.8f, p);
-                p.setTypeface(Typeface.DEFAULT);
+                p.setTypeface(Ui.font(c, false));
                 for (int d = 1; d <= days; d++) {
                     int n = first + d - 1;
                     float x = pad + cell * (n % 7 + .5f), y = pad + row * (n / 7 + 2.8f);
@@ -49,6 +53,7 @@ final class Extra {
                     } else p.setColor(Ui.INK);
                     cv.drawText(String.valueOf(d), x, y, p);
                 }
+                cv.restore();
             }
         };
     }
@@ -82,13 +87,15 @@ final class Extra {
 
             @Override protected void onDraw(Canvas cv) {
                 float w = getWidth(), h = getHeight(), top = Ui.dp(c, 26);
-                p.setColor(0xEEFFFFFF);
-                cv.drawRoundRect(new RectF(0, 0, w, h), top, top, p);
+                String style = Cute.style(theme);
+                Cute.card(c, cv, w, h, style);
+                top = Math.max(top, Cute.top(c, style, h) + Ui.dp(c, 8));
                 Art.fit(cv, b, new RectF(Ui.dp(c, 10), top, w - Ui.dp(c, 10), h - Ui.dp(c, 8)), p);
                 if (taps > 0) {
                     p.setColor(Ui.INK);
                     p.setTextAlign(Paint.Align.CENTER);
                     p.setTextSize(Ui.dp(c, 15));
+                    p.setTypeface(Ui.font(c, true));
                     cv.drawText(says[(taps - 1) % says.length], w / 2, Ui.dp(c, 21), p);
                 }
             }
@@ -99,8 +106,11 @@ final class Extra {
     static View clock(Context c, JSONObject theme, boolean withCharacter) {
         LinearLayout card = new LinearLayout(c);
         card.setGravity(Gravity.CENTER);
-        card.setBackground(Ui.box(c, 0xEEFFFFFF, 30));
-        card.setPadding(Ui.dp(c, 18), Ui.dp(c, 8), Ui.dp(c, 18), Ui.dp(c, 8));
+        String style = Cute.style(theme);
+        card.setBackground(Cute.background(c, style));
+        int side = style.equals("nube") ? 34 : 20;
+        card.setPadding(Ui.dp(c, side), Ui.dp(c, style.equals("nube") ? 32 : style.isEmpty() ? 8 : 18),
+                Ui.dp(c, side), Ui.dp(c, style.equals("nube") ? 12 : 10));
         if (withCharacter) {
             Bitmap b = Art.load(c, theme.optString("mascot"));
             if (b == null) b = Art.load(c, "sofi");
@@ -124,6 +134,7 @@ final class Extra {
         t.setFormat24Hour(h24);
         t.setFormat12Hour(h12);
         t.setTextSize(size);
+        t.setTypeface(Ui.font(c, size > 30));
         // Blanco sobre tarjeta blanca no se vería.
         t.setTextColor(color == 0xFFFFFFFF ? Ui.INK : color);
         t.setGravity(Gravity.CENTER);
