@@ -132,6 +132,12 @@ public class ThemeActivity extends Activity {
                 new Runnable[]{new Runnable() { public void run() { set("bg", "nochebuena"); } }});
         buttons(new String[]{mark("🔮 Bola de nieve", bg.equals("globo")), mark("🐈 Gata y torta", bg.equals("gata"))},
                 new Runnable[]{new Runnable() { public void run() { set("bg", "globo"); } }, new Runnable() { public void run() { set("bg", "gata"); } }});
+        if (bg.equals("globo")) {
+            label("Personaje de la izquierda");
+            picker("globo1", t);
+            label("Personaje de la derecha");
+            picker("globo2", t);
+        }
         colors(BACKGROUNDS, "color", t);
         if (bg.equals("patron")) {
             label("Dibujo que se repite");
@@ -418,7 +424,7 @@ public class ThemeActivity extends Activity {
 
     private void picker(final String key, JSONObject t) {
         boolean isPet = key.equals("pet"); // la mascota siempre tiene un dibujo
-        String chosen = t.optString(key, isPet ? "dina_corre" : "");
+        String chosen = t.optString(key, isPet ? "dina_corre" : key.equals("globo1") ? "sofi" : key.equals("globo2") ? "leandro" : "");
         LinearLayout row = new LinearLayout(this);
         TextView none = Ui.pill(this, "Ninguno", chosen.isEmpty() ? Ui.BLUE : Ui.GRAY,
                 chosen.isEmpty() ? 0xFFFFFFFF : Ui.INK, new Runnable() { public void run() { set(key, ""); } });
