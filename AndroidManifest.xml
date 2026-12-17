@@ -35,6 +35,11 @@
         <data android:mimeType="application/zip"/>
       </intent-filter>
     </activity>
+    <service android:name=".SnowWallpaper" android:label="Nieve kiut" android:exported="true"
+        android:permission="android.permission.BIND_WALLPAPER">
+      <intent-filter><action android:name="android.service.wallpaper.WallpaperService"/></intent-filter>
+      <meta-data android:name="android.service.wallpaper" android:resource="@xml/snow"/>
+    </service>
     <provider android:name=".ShareProvider" android:authorities="com.kiutstudio.temas.share"
         android:exported="false" android:grantUriPermissions="true"/>
     <receiver android:name=".HomeWidget$Pet" android:label="Mascota kiut" android:exported="false">

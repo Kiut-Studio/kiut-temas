@@ -90,6 +90,8 @@ public class ThemeActivity extends Activity {
         buttons(new String[]{"🖼  Poner fondo", "➕  Widgets"}, new Runnable[]{
                 new Runnable() { public void run() { wallpaperMenu(); } },
                 new Runnable() { public void run() { widgetMenu(); } }});
+        page.addView(Ui.pill(this, "❄  Fondo animado (nieve)", Ui.BLUE, 0xFFFFFFFF,
+                new Runnable() { public void run() { liveWallpaper(); } }));
         section = page;
 
         boolean home = isHome();
@@ -128,6 +130,8 @@ public class ThemeActivity extends Activity {
                 new Runnable[]{new Runnable() { public void run() { set("bg", "nubes"); } }, new Runnable() { public void run() { set("bg", "color"); } }, new Runnable() { public void run() { set("bg", "patron"); } }, new Runnable() { public void run() { pickPhoto(); } }});
         buttons(new String[]{mark("✨ Escena Nochebuena", bg.equals("nochebuena"))},
                 new Runnable[]{new Runnable() { public void run() { set("bg", "nochebuena"); } }});
+        buttons(new String[]{mark("🔮 Bola de nieve", bg.equals("globo")), mark("🐈 Gata y torta", bg.equals("gata"))},
+                new Runnable[]{new Runnable() { public void run() { set("bg", "globo"); } }, new Runnable() { public void run() { set("bg", "gata"); } }});
         colors(BACKGROUNDS, "color", t);
         if (bg.equals("patron")) {
             label("Dibujo que se repite");
@@ -209,6 +213,17 @@ public class ThemeActivity extends Activity {
                 });
             }
         }).start();
+    }
+
+    /** Abre la vista previa del sistema para poner el fondo con nieve que cae. */
+    private void liveWallpaper() {
+        try {
+            startActivity(new Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
+                    .putExtra(android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
+                            new android.content.ComponentName(this, SnowWallpaper.class)));
+        } catch (Exception e) {
+            Toast.makeText(this, "Este teléfono no deja poner fondos animados", Toast.LENGTH_LONG).show();
+        }
     }
 
     private void widgetMenu() {

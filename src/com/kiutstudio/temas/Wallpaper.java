@@ -25,7 +25,7 @@ final class Wallpaper extends View {
         theme = t;
         String bg = t.optString("bg");
         photo = bg.equals("foto") ? BitmapFactory.decodeFile(t.optString("photo")) : null;
-        if (java.util.Arrays.asList("nochebuena", "nubecitas", "gatito", "monos").contains(bg))
+        if (java.util.Arrays.asList("nochebuena", "nubecitas", "gatito", "monos", "globo", "gata").contains(bg))
             photo = Art.asset(getContext(), "fondos/" + bg + ".webp");
         clouds = bg.equals("nubes") ? Art.load(getContext(), "nubes") : null;
         pattern = bg.equals("patron") ? Art.load(getContext(), t.optString("pattern", "frutilla")) : null;
@@ -61,6 +61,8 @@ final class Wallpaper extends View {
                     Art.fit(c, pattern, new RectF(x, row * gap + side * .3f, x + side, row * gap + side * 1.3f), p);
             p.setAlpha(255);
         }
+        // La bola de nieve y la gata ya traen sus personajes y adornos.
+        if (bg().equals("globo") || bg().equals("gata")) return;
         if (mascot != null) {
             float zoom = theme.optInt("size", 100) / 100f;
             float k = zoom * Math.min(w * .6f / mascot.getWidth(), h * .26f / mascot.getHeight());
@@ -70,6 +72,8 @@ final class Wallpaper extends View {
         }
         if (theme.optBoolean("navidad")) christmas(c, w, h);
     }
+
+    private String bg() { return theme.optString("bg"); }
 
     private void christmas(Canvas c, int w, int h) {
         Random r = new Random(4);
