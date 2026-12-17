@@ -262,7 +262,8 @@ final class Art {
             original.draw(cv);
             cv.restore();
         }
-        if (framed) {
+        if (framed && Bordes.has(frame)) Bordes.draw(cv, frame, box, radius, s);
+        else if (framed) {
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(s * .045f);
             p.setColor(theme.optInt("frameColor", 0xFFC83746));
@@ -271,7 +272,7 @@ final class Art {
         }
         Bitmap sticker = load(c, theme.optString("sticker"));
         if (sticker != null) fit(cv, sticker, new RectF(0, 0, s * .4f, s * .4f), p);
-        else if (theme.optBoolean("navidad")) {
+        else if (theme.optBoolean("navidad") && !Bordes.has(frame)) {
             p.setColor(0xFF468C5A);
             cv.drawOval(new RectF(0, s * .04f, s * .22f, s * .16f), p);
             cv.drawOval(new RectF(s * .18f, 0, s * .40f, s * .11f), p);
