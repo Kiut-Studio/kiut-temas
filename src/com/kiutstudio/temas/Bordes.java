@@ -8,8 +8,8 @@ import android.graphics.RectF;
 
 /** Bordes navideños de los íconos, dibujados en assets/bordes. */
 final class Bordes {
-    static final String[] IDS = {"baston", "luces", "acebo", "nieve", "regalo"};
-    static final String[] NAMES = {"🍭 Bastón", "💡 Luces", "🌿 Acebo", "❄ Nieve", "🎁 Regalo"};
+    static final String[] IDS = {"baston", "luces", "acebo", "nieve", "regalo", "estrellas", "cascabeles",
+            "bolitas", "pino", "galleta", "bufanda", "medias", "velas", "copos", "muerdago"};
 
     static boolean has(String id) { return java.util.Arrays.asList(IDS).contains(id); }
 

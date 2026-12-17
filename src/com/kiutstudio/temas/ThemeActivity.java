@@ -152,17 +152,18 @@ public class ThemeActivity extends Activity {
         buttons(new String[]{mark("Redondeado", frame.equals("redondo")), mark("Círculo", frame.equals("circulo")), mark("Sin marco", frame.equals("ninguno"))},
                 new Runnable[]{new Runnable() { public void run() { set("frame", "redondo"); } }, new Runnable() { public void run() { set("frame", "circulo"); } }, new Runnable() { public void run() { set("frame", "ninguno"); } }});
         label("Bordes navideños");
-        for (int i = 0; i < Bordes.IDS.length; i += 3) {
-            int n = Math.min(3, Bordes.IDS.length - i);
-            String[] names = new String[n];
-            Runnable[] actions = new Runnable[n];
-            for (int k = 0; k < n; k++) {
-                final String id = Bordes.IDS[i + k];
-                names[k] = mark(Bordes.NAMES[i + k], frame.equals(id));
-                actions[k] = new Runnable() { public void run() { store.set("frameImage", ""); set("frame", id); } };
-            }
-            buttons(names, actions);
+        LinearLayout xmasRow = new LinearLayout(this);
+        for (final String id : Bordes.IDS) {
+            ImageView v = new ImageView(this);
+            v.setImageBitmap(Art.asset(this, "bordes/" + id + ".webp"));
+            v.setPadding(dp(6), dp(6), dp(6), dp(6));
+            if (frame.equals(id)) v.setBackgroundColor(Ui.BLUE);
+            v.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View x) { store.set("frameImage", ""); set("frame", id); }
+            });
+            xmasRow.addView(v, tile());
         }
+        strip("xmas", xmasRow);
         colors(ACCENTS, "frameColor", t);
         label("O usá un dibujo como marco");
         picker("frameImage", t);
